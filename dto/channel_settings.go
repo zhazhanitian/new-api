@@ -1,12 +1,62 @@
 package dto
 
+import "strings"
+
+const (
+	SubmitLimitOccupancy = "occupancy"
+	SubmitLimitWindow    = "window"
+	DefaultSubmitWaitMin = 60
+	DefaultSubmitWindow  = 1
+)
+
+// ChannelSubmitLimit 是一条渠道上某个模型的提交限制。
+// 占用量从真正提交上游占到任务结束。时间窗只限制一段时间内发出的提交次数。
+type ChannelSubmitLimit struct {
+	Model       string `json:"model"`
+	Mode        string `json:"mode"`
+	Limit       int    `json:"limit"`
+	WindowSec   int    `json:"window_sec,omitempty"`
+	WaitMinutes int    `json:"wait_minutes,omitempty"`
+}
+
 type ChannelSettings struct {
-	ForceFormat            bool   `json:"force_format,omitempty"`
-	ThinkingToContent      bool   `json:"thinking_to_content,omitempty"`
-	Proxy                  string `json:"proxy"`
-	PassThroughBodyEnabled bool   `json:"pass_through_body_enabled,omitempty"`
-	SystemPrompt           string `json:"system_prompt,omitempty"`
-	SystemPromptOverride   bool   `json:"system_prompt_override,omitempty"`
+	ForceFormat            bool                 `json:"force_format,omitempty"`
+	ThinkingToContent      bool                 `json:"thinking_to_content,omitempty"`
+	Proxy                  string               `json:"proxy"`
+	PassThroughBodyEnabled bool                 `json:"pass_through_body_enabled,omitempty"`
+	SystemPrompt           string               `json:"system_prompt,omitempty"`
+	SystemPromptOverride   bool                 `json:"system_prompt_override,omitempty"`
+	SubmitLimits           []ChannelSubmitLimit `json:"submit_limits,omitempty"`
+}
+
+// FindSubmitLimit 按对外模型名查找本渠道的限制。同名多条时用最后一条有效配置。
+func (s ChannelSettings) FindSubmitLimit(modelName string) (ChannelSubmitLimit, bool) {
+	modelName = strings.TrimSpace(modelName)
+	if modelName == "" {
+		return ChannelSubmitLimit{}, false
+	}
+	var found ChannelSubmitLimit
+	ok := false
+	for _, item := range s.SubmitLimits {
+		if strings.TrimSpace(item.Model) != modelName || item.Limit <= 0 {
+			continue
+		}
+		mode := strings.TrimSpace(item.Mode)
+		if mode != SubmitLimitOccupancy && mode != SubmitLimitWindow {
+			continue
+		}
+		item.Model = modelName
+		item.Mode = mode
+		if mode == SubmitLimitWindow && item.WindowSec <= 0 {
+			item.WindowSec = DefaultSubmitWindow
+		}
+		if item.WaitMinutes <= 0 {
+			item.WaitMinutes = DefaultSubmitWaitMin
+		}
+		found = item
+		ok = true
+	}
+	return found, ok
 }
 
 type VertexKeyType string

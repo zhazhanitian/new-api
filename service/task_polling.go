@@ -60,6 +60,8 @@ func sweepTimedOutTasks(ctx context.Context) {
 		oldStatus := task.Status
 		task.Status = model.TaskStatusFailure
 		task.Progress = "100%"
+		task.AwaitingUpstream = false
+		task.PrivateData.AwaitingUpstream = false
 		task.FinishTime = now
 		if isLegacy {
 			task.FailReason = legacyReason
@@ -76,6 +78,7 @@ func sweepTimedOutTasks(ctx context.Context) {
 			logger.LogInfo(ctx, fmt.Sprintf("sweepTimedOutTasks: task %s already transitioned, skip", task.TaskID))
 			continue
 		}
+		ReleaseTaskSubmitSlot(task)
 		timedOutCount++
 		if !isLegacy && task.Quota != 0 {
 			RefundTaskQuota(ctx, task, reason)
@@ -107,6 +110,9 @@ func TaskPollingLoop() {
 			taskM := make(map[string]*model.Task)
 			nullTaskIds := make([]int64, 0)
 			for _, task := range tasks {
+				if task.AwaitingSubmit() {
+					continue
+				}
 				upstreamID := task.GetUpstreamTaskID()
 				if upstreamID == "" {
 					// 统计失败的未完成任务
@@ -358,17 +364,24 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		logger.LogError(ctx, fmt.Sprintf("Task %s not found in taskM", taskId))
 		return fmt.Errorf("task %s not found", taskId)
 	}
+	if task.AwaitingSubmit() {
+		return nil
+	}
 	key := ch.Key
 
 	privateData := task.PrivateData
 	if privateData.Key != "" {
 		key = privateData.Key
 	}
-	resp, err := adaptor.FetchTask(baseURL, key, map[string]any{
+	fetchBody := map[string]any{
 		"task_id": task.GetUpstreamTaskID(),
 		"action":  task.Action,
 		"model":   task.Properties.OriginModelName,
-	}, proxy)
+	}
+	if reqKey := strings.TrimSpace(task.Properties.UpstreamModelName); reqKey != "" {
+		fetchBody["req_key"] = reqKey
+	}
+	resp, err := adaptor.FetchTask(baseURL, key, fetchBody, proxy)
 	if err != nil {
 		return fmt.Errorf("fetchTask failed for task %s: %w", taskId, err)
 	}
@@ -496,6 +509,7 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 	}
 
 	isDone := task.Status == model.TaskStatusSuccess || task.Status == model.TaskStatusFailure
+	releaseSlot := false
 	if isDone && snap.Status != task.Status {
 		won, err := task.UpdateWithStatus(snap.Status)
 		if err != nil {
@@ -506,6 +520,8 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 			logger.LogWarn(ctx, fmt.Sprintf("Task %s already transitioned by another process, skip billing", task.TaskID))
 			shouldRefund = false
 			shouldSettle = false
+		} else {
+			releaseSlot = true
 		}
 	} else if !snap.Equal(task.Snapshot()) {
 		if _, err := task.UpdateWithStatus(snap.Status); err != nil {
@@ -516,6 +532,9 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		logger.LogDebug(ctx, fmt.Sprintf("No update needed for task %s", task.TaskID))
 	}
 
+	if releaseSlot {
+		ReleaseTaskSubmitSlot(task)
+	}
 	if shouldSettle {
 		quotaBefore := task.Quota
 		settleTaskBillingOnComplete(ctx, adaptor, task, taskResult)

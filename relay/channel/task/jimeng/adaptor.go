@@ -98,6 +98,18 @@ func (a *TaskAdaptor) Init(info *relaycommon.RelayInfo) {
 
 // ValidateRequestAndSetAction parses body, validates fields and sets default action.
 func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycommon.RelayInfo) (taskErr *dto.TaskError) {
+	if info != nil && isAvatarModel(info.OriginModelName) {
+		return validateAvatarRequest(c, info)
+	}
+	if info == nil || strings.TrimSpace(info.OriginModelName) == "" {
+		var peek relaycommon.TaskSubmitReq
+		if err := common.UnmarshalBodyReusable(c, &peek); err == nil && isAvatarModel(peek.Model) {
+			if info != nil && info.OriginModelName == "" {
+				info.OriginModelName = peek.Model
+			}
+			return validateAvatarRequest(c, info)
+		}
+	}
 	return relaycommon.ValidateBasicTaskRequest(c, info, constant.TaskActionGenerate)
 }
 
@@ -223,7 +235,7 @@ func (a *TaskAdaptor) FetchTask(baseUrl, key string, body map[string]any, proxy 
 		uri = fmt.Sprintf("%s/jimeng/?Action=CVSync2AsyncGetResult&Version=2022-08-31", a.baseURL)
 	}
 	payload := map[string]string{
-		"req_key": "jimeng_vgfm_t2v_l20", // This is fixed value from doc: https://www.volcengine.com/docs/85621/1544774
+		"req_key": fetchReqKey(body),
 		"task_id": taskID,
 	}
 	payloadBytes, err := common.Marshal(payload)
@@ -261,7 +273,7 @@ func (a *TaskAdaptor) FetchTask(baseUrl, key string, body map[string]any, proxy 
 }
 
 func (a *TaskAdaptor) GetModelList() []string {
-	return []string{"jimeng_vgfm_t2v_l20"}
+	return []string{defaultJimengReqKey, ModelOmniHuman, ModelDreamActor}
 }
 
 func (a *TaskAdaptor) GetChannelName() string {
@@ -378,7 +390,10 @@ func hmacSHA256(key []byte, data []byte) []byte {
 	return h.Sum(nil)
 }
 
-func (a *TaskAdaptor) convertToRequestPayload(req *relaycommon.TaskSubmitReq, info *relaycommon.RelayInfo) (*requestPayload, error) {
+func (a *TaskAdaptor) convertToRequestPayload(req *relaycommon.TaskSubmitReq, info *relaycommon.RelayInfo) (any, error) {
+	if payload, ok, err := a.avatarRequestPayload(req, info); ok || err != nil {
+		return payload, err
+	}
 	r := requestPayload{
 		ReqKey: info.UpstreamModelName,
 		Prompt: req.Prompt,
@@ -443,6 +458,9 @@ func (a *TaskAdaptor) ParseTaskResult(respBody []byte) (*relaycommon.TaskInfo, e
 	case "in_queue":
 		taskResult.Status = model.TaskStatusQueued
 		taskResult.Progress = "10%"
+	case "processing", "generating":
+		taskResult.Status = model.TaskStatusInProgress
+		taskResult.Progress = taskcommon.ProgressInProgress
 	case "done":
 		taskResult.Status = model.TaskStatusSuccess
 		taskResult.Progress = "100%"
@@ -473,6 +491,10 @@ func (a *TaskAdaptor) ConvertToOpenAIVideo(originTask *model.Task) ([]byte, erro
 	}
 
 	return common.Marshal(openAIVideo)
+}
+
+func (a *TaskAdaptor) AdjustBillingOnComplete(task *model.Task, taskResult *relaycommon.TaskInfo) int {
+	return adjustAvatarBilling(task, taskResult)
 }
 
 func isNewAPIRelay(apiKey string) bool {

@@ -58,8 +58,10 @@ type Task struct {
 	StartTime  int64                 `json:"start_time" gorm:"index"`
 	FinishTime int64                 `json:"finish_time" gorm:"index"`
 	Progress   string                `json:"progress" gorm:"type:varchar(20);index"`
-	Properties Properties            `json:"properties" gorm:"type:json"`
-	Username   string                `json:"username,omitempty" gorm:"-"`
+	// AwaitingUpstream 为真表示任务还在本地排队，尚未请求上游。
+	AwaitingUpstream bool       `json:"awaiting_upstream" gorm:"column:awaiting_upstream;default:false;index"`
+	Properties       Properties `json:"properties" gorm:"type:json"`
+	Username         string     `json:"username,omitempty" gorm:"-"`
 	// 禁止返回给用户，内部可能包含key等隐私信息
 	PrivateData TaskPrivateData `json:"-" gorm:"column:private_data;type:json"`
 	Data        json.RawMessage `json:"data" gorm:"type:json"`
@@ -112,6 +114,15 @@ type TaskPrivateData struct {
 	BillingContext *TaskBillingContext `json:"billing_context,omitempty"` // 计费参数快照（用于轮询阶段重新计算）
 	// 3D 任务专用
 	ReqFileFormat string `json:"req_file_format,omitempty"` // 火山3D：提交时请求的格式，用于查询响应无文件格式信息时回填
+	// 本地排队：尚未把任务提交给上游。轮询必须跳过，避免把公开任务号当成上游任务号。
+	AwaitingUpstream bool `json:"awaiting_upstream,omitempty"`
+	// SubmitSlotHeld 为真表示占用量名额还在这个任务上，结束时要释放。时间窗不使用它。
+	SubmitSlotHeld bool `json:"submit_slot_held,omitempty"`
+	// 调度重放提交时用的路径和 relay mode。
+	RelayMode   int    `json:"relay_mode,omitempty"`
+	RequestPath string `json:"request_path,omitempty"`
+	// NextSubmitAt 提交失败后的下次尝试时间，避免每秒打满上游。
+	NextSubmitAt int64 `json:"next_submit_at,omitempty"`
 }
 
 // TaskBillingContext 记录任务提交时的计费参数，以便轮询阶段可以重新计算额度。
@@ -139,6 +150,11 @@ func (t *Task) GetUpstreamTaskID() string {
 		return t.PrivateData.UpstreamTaskID
 	}
 	return t.TaskID
+}
+
+// AwaitingSubmit 表示任务还停在本地排队，不能拿公开任务号去问上游。
+func (t *Task) AwaitingSubmit() bool {
+	return t != nil && (t.AwaitingUpstream || t.PrivateData.AwaitingUpstream)
 }
 
 // GetResultURL 获取任务结果 URL（视频地址等）
@@ -318,11 +334,33 @@ func GetTimedOutUnfinishedTasks(cutoffUnix int64, limit int) []*Task {
 	return tasks
 }
 
+// ListAwaitingSubmitTasks 取出尚未提交上游的本地排队任务，按提交时间从早到晚。
+func ListAwaitingSubmitTasks(limit int) []*Task {
+	if limit <= 0 {
+		limit = 100
+	}
+	var tasks []*Task
+	err := DB.Where("awaiting_upstream = ?", true).
+		Where("status = ?", TaskStatusQueued).
+		Order("submit_time asc").
+		Order("id asc").
+		Limit(limit).
+		Find(&tasks).Error
+	if err != nil {
+		return nil
+	}
+	return tasks
+}
+
 func GetAllUnFinishSyncTasks(limit int) []*Task {
 	var tasks []*Task
 	var err error
 	// get all tasks progress is not 100%
-	err = DB.Where("progress != ?", "100%").Where("status != ?", TaskStatusFailure).Where("status != ?", TaskStatusSuccess).Limit(limit).Order("id").Find(&tasks).Error
+	err = DB.Where("progress != ?", "100%").
+		Where("status != ?", TaskStatusFailure).
+		Where("status != ?", TaskStatusSuccess).
+		Where("awaiting_upstream = ?", false).
+		Limit(limit).Order("id").Find(&tasks).Error
 	if err != nil {
 		return nil
 	}

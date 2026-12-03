@@ -28,7 +28,7 @@ func GetAudioDuration(ctx context.Context, f io.ReadSeeker, ext string) (duratio
 		duration, err = getWAVDuration(f)
 	case ".flac":
 		duration, err = getFLACDuration(f)
-	case ".m4a", ".mp4":
+	case ".m4a", ".mp4", ".mov":
 		duration, err = getM4ADuration(f)
 	case ".ogg", ".oga", ".opus":
 		duration, err = getOGGDuration(f)

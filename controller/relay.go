@@ -576,6 +576,30 @@ func RelayTask(c *gin.Context) {
 		logger.LogInfo(c, retryLogStr)
 	}
 
+	// ── 本地排队：名额不足，先把公开任务号返回，等调度再提交上游 ──
+	if taskErr == nil && result != nil && result.Deferred {
+		task := newQueuedTask(c, result.Platform, relayInfo, result.Quota)
+		task.Status = model.TaskStatusQueued
+		task.Progress = "0%"
+		task.AwaitingUpstream = true
+		task.PrivateData.AwaitingUpstream = true
+		task.PrivateData.RelayMode = relayInfo.RelayMode
+		task.PrivateData.RequestPath = relayInfo.RequestURLPath
+		service.AttachTaskRequestLogs(task, relayInfo.UserRequestBody, nil, nil)
+		if insertErr := task.Insert(); insertErr != nil {
+			common.SysError("insert queued task error: " + insertErr.Error())
+			taskErr = service.TaskErrorWrapperLocal(insertErr, "insert_task_failed", http.StatusInternalServerError)
+			respondTaskError(c, taskErr)
+			return
+		}
+		if settleErr := service.SettleBilling(c, relayInfo, result.Quota); settleErr != nil {
+			common.SysError("settle queued task billing error: " + settleErr.Error())
+		}
+		service.LogTaskConsumption(c, relayInfo)
+		writeDeferredTaskResponse(c, relayInfo, task)
+		return
+	}
+
 	// ── 后台任务分支：上游为同步 API（如 Volcengine 图片生成） ──
 	// 立即返回 task_id，生成在 goroutine 中完成。
 	if taskErr == nil && result.BackgroundAdaptor != nil {
@@ -604,6 +628,7 @@ func RelayTask(c *gin.Context) {
 		}
 		bgTask.Quota = result.Quota
 		bgTask.Action = relayInfo.Action
+		bgTask.PrivateData.SubmitSlotHeld = result.OccupancyHeld
 		service.AttachTaskRequestLogs(bgTask, relayInfo.UserRequestBody, relayInfo.UpstreamRequestBody, relayInfo.UpstreamResponseBody)
 		if insertErr := bgTask.Insert(); insertErr != nil {
 			common.SysError("insert background task error: " + insertErr.Error())
@@ -656,6 +681,7 @@ func RelayTask(c *gin.Context) {
 		task.Quota = result.Quota
 		task.Data = result.TaskData
 		task.Action = relayInfo.Action
+		task.PrivateData.SubmitSlotHeld = result.OccupancyHeld
 		service.AttachTaskRequestLogs(task, relayInfo.UserRequestBody, relayInfo.UpstreamRequestBody, relayInfo.UpstreamResponseBody)
 		if insertErr := task.Insert(); insertErr != nil {
 			common.SysError("insert task error: " + insertErr.Error())
@@ -681,6 +707,76 @@ func RelayTask(c *gin.Context) {
 	if taskErr != nil {
 		service.RecordFailedTaskSubmit(c, relayInfo, taskErr)
 		respondTaskError(c, taskErr)
+	}
+}
+
+func newQueuedTask(c *gin.Context, platform constant.TaskPlatform, relayInfo *relaycommon.RelayInfo, quota int) *model.Task {
+	task := model.InitTask(platform, relayInfo)
+	task.PrivateData.BillingSource = relayInfo.BillingSource
+	task.PrivateData.SubscriptionId = relayInfo.SubscriptionId
+	task.PrivateData.TokenId = relayInfo.TokenId
+	task.PrivateData.BillingContext = &model.TaskBillingContext{
+		ModelPrice:              relayInfo.PriceData.ModelPrice,
+		GroupRatio:              relayInfo.PriceData.GroupRatioInfo.GroupRatio,
+		ModelRatio:              relayInfo.PriceData.ModelRatio,
+		OtherRatios:             relayInfo.PriceData.OtherRatios,
+		OriginModelName:         relayInfo.OriginModelName,
+		PerCallBilling:          common.StringsContains(constant.TaskPricePatches, relayInfo.OriginModelName) || relayInfo.PriceData.UsePrice,
+		RequestedN:              taskRequestedN(c, relayInfo),
+		BilledDurationSec:       relayInfo.BilledDurationSec,
+		AllowCompleteAdjustment: relayInfo.AllowCompleteAdjustment,
+		EstimatedCredits:        relayInfo.EstimatedCredits,
+		QuotaPerUnit:            taskQuotaPerUnit(relayInfo),
+		BillingExpr:             taskBillingExpr(relayInfo),
+	}
+	task.PrivateData.ReqFileFormat = relayInfo.ReqFileFormat
+	task.Quota = quota
+	task.Action = relayInfo.Action
+	return task
+}
+
+func writeDeferredTaskResponse(c *gin.Context, relayInfo *relaycommon.RelayInfo, task *model.Task) {
+	switch relayInfo.RelayMode {
+	case relayconstant.RelayModeImageTaskSubmit:
+		c.JSON(http.StatusOK, dto.TaskResponse[any]{
+			Code: "success",
+			Data: dto.ImageTaskDto{
+				TaskID:   task.TaskID,
+				Status:   string(model.TaskStatusQueued),
+				Progress: "0%",
+				Model:    relayInfo.OriginModelName,
+				Images:   []dto.ImageItem{},
+			},
+		})
+	case relayconstant.RelayMode3DTaskSubmit:
+		c.JSON(http.StatusOK, gin.H{
+			"task_id": task.TaskID,
+			"status":  string(model.TaskStatusQueued),
+			"object":  "3d.generation",
+			"model":   relayInfo.OriginModelName,
+		})
+	case relayconstant.RelayModeMusicSubmit:
+		c.JSON(http.StatusOK, gin.H{
+			"code":    200,
+			"message": "success",
+			"data": []gin.H{
+				{"status": "submitted", "task_id": task.TaskID},
+			},
+		})
+	default:
+		if task.Platform == constant.TaskPlatformSuno {
+			c.JSON(http.StatusOK, dto.TaskResponse[string]{
+				Code: "success",
+				Data: task.TaskID,
+			})
+			return
+		}
+		video := dto.NewOpenAIVideo()
+		video.ID = task.TaskID
+		video.TaskID = task.TaskID
+		video.CreatedAt = task.SubmitTime
+		video.Model = relayInfo.OriginModelName
+		c.JSON(http.StatusOK, video)
 	}
 }
 

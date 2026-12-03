@@ -39,6 +39,11 @@ type TaskSubmitResult struct {
 	// RelayTaskSubmit returns early (after billing pre-consume) without calling
 	// BuildRequestBody / DoRequest / DoResponse.
 	BackgroundAdaptor channel.BackgroundTaskAdaptor
+
+	// Deferred 为真表示名额不足，任务在本地排队，这次没有请求上游。
+	Deferred bool
+	// OccupancyHeld 为真表示占用量名额已经记在公开任务号上，任务结束时要释放。
+	OccupancyHeld bool
 }
 
 // ResolveOriginTask 处理基于已有任务的提交（remix / continuation）：
@@ -270,22 +275,64 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		}
 	}
 
-	// 7.5 Background-mode detection: sync-API-as-async (e.g. Volcengine image gen).
-	// Return early; the controller will insert a "queued" task, send the HTTP
-	// response immediately, and then spawn RunBackgroundTask in a goroutine.
-	if bgAdaptor, ok := adaptor.(channel.BackgroundTaskAdaptor); ok && bgAdaptor.IsBackgroundSubmit(info.UpstreamModelName) {
-		// Snapshot the request now — gin.Context won't be available in the goroutine.
-		if req, reqErr := relaycommon.GetTaskRequest(c); reqErr == nil {
-			info.BackgroundTaskReq = &req
-		}
+	// 7.5 渠道上这个模型配了提交限制时，先占名额。不够就本地排队，不请求上游。
+	heldSlot, deferSubmit := service.AcquireSubmitSlot(info.ChannelId, info.OriginModelName, info.PublicTaskID, info.ChannelSetting)
+	if deferSubmit {
 		return &TaskSubmitResult{
-			Platform:          platform,
-			Quota:             info.PriceData.Quota,
-			BackgroundAdaptor: bgAdaptor,
+			Platform: platform,
+			Quota:    info.PriceData.Quota,
+			Deferred: true,
 		}, nil
 	}
+	return finishTaskSubmit(c, info, adaptor, platform, heldSlot)
+}
 
-	// 8. 构建请求体
+// finishTaskSubmit 在名额已经占到、或者这个模型没有提交限制时，继续原来的上游提交。
+func finishTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo, adaptor channel.TaskAdaptor, platform constant.TaskPlatform, heldSlot *service.HeldSlot) (*TaskSubmitResult, *dto.TaskError) {
+	sent := false
+	result, taskErr := func() (*TaskSubmitResult, *dto.TaskError) {
+		// Background-mode detection: sync-API-as-async (e.g. Volcengine image gen).
+		// Return early; the controller will insert a "queued" task, send the HTTP
+		// response immediately, and then spawn RunBackgroundTask in a goroutine.
+		if bgAdaptor, ok := adaptor.(channel.BackgroundTaskAdaptor); ok && bgAdaptor.IsBackgroundSubmit(info.UpstreamModelName) {
+			if req, reqErr := relaycommon.GetTaskRequest(c); reqErr == nil {
+				info.BackgroundTaskReq = &req
+			}
+			sent = true
+			return &TaskSubmitResult{
+				Platform:          platform,
+				Quota:             info.PriceData.Quota,
+				BackgroundAdaptor: bgAdaptor,
+				OccupancyHeld:     heldSlot != nil && heldSlot.Occupancy,
+			}, nil
+		}
+
+		upstream, taskErr := executeTaskUpstream(c, info, adaptor, &sent)
+		if taskErr != nil {
+			return nil, taskErr
+		}
+		return &TaskSubmitResult{
+			UpstreamTaskID: upstream.UpstreamTaskID,
+			TaskData:       upstream.TaskData,
+			Platform:       platform,
+			Quota:          upstream.Quota,
+			OccupancyHeld:  heldSlot != nil && heldSlot.Occupancy,
+		}, nil
+	}()
+	if heldSlot != nil {
+		heldSlot.Finish(sent, taskErr != nil)
+	}
+	return result, taskErr
+}
+
+type upstreamSubmit struct {
+	UpstreamTaskID string
+	TaskData       []byte
+	Quota          int
+}
+
+// executeTaskUpstream 构建并发送上游提交。sent 在真正发出请求前置为真。
+func executeTaskUpstream(c *gin.Context, info *relaycommon.RelayInfo, adaptor channel.TaskAdaptor, sent *bool) (*upstreamSubmit, *dto.TaskError) {
 	requestBody, err := adaptor.BuildRequestBody(c, info)
 	if err != nil {
 		return nil, service.TaskErrorWrapper(err, "build_request_failed", http.StatusInternalServerError)
@@ -298,7 +345,9 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		info.UpstreamRequestBody = upstreamBody
 	}
 
-	// 9. 发送请求
+	if sent != nil {
+		*sent = true
+	}
 	resp, err := adaptor.DoRequest(c, info, requestBody)
 	if err != nil {
 		return nil, service.TaskErrorWrapper(err, "do_request_failed", http.StatusInternalServerError)
@@ -316,7 +365,6 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		return nil, service.TaskErrorWrapper(fmt.Errorf("%s", string(info.UpstreamResponseBody)), "fail_to_fetch_task", resp.StatusCode)
 	}
 
-	// 10. 返回 OtherRatios 给下游（header 必须在 DoResponse 写 body 之前设置）
 	otherRatios := info.PriceData.OtherRatios
 	if otherRatios == nil {
 		otherRatios = map[string]float64{}
@@ -324,25 +372,20 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	ratiosJSON, _ := common.Marshal(otherRatios)
 	c.Header("X-New-Api-Other-Ratios", string(ratiosJSON))
 
-	// 11. 解析响应
 	upstreamTaskID, taskData, taskErr := adaptor.DoResponse(c, resp, info)
 	if taskErr != nil {
 		return nil, taskErr
 	}
 
-	// 11. 提交后计费调整：让适配器根据上游实际返回调整 OtherRatios
 	finalQuota := info.PriceData.Quota
 	if adjustedRatios := adaptor.AdjustBillingOnSubmit(info, taskData); len(adjustedRatios) > 0 {
-		// 基于调整后的 ratios 重新计算 quota
 		finalQuota = recalcQuotaFromRatios(info, adjustedRatios)
 		info.PriceData.OtherRatios = adjustedRatios
 		info.PriceData.Quota = finalQuota
 	}
-
-	return &TaskSubmitResult{
+	return &upstreamSubmit{
 		UpstreamTaskID: upstreamTaskID,
 		TaskData:       taskData,
-		Platform:       platform,
 		Quota:          finalQuota,
 	}, nil
 }
@@ -373,6 +416,7 @@ func recalcQuotaFromRatios(info *relaycommon.RelayInfo, ratios map[string]float6
 // billing refund on failure. It MUST NOT use the gin.Context for HTTP writes.
 func RunBackgroundTask(task *model.Task, adaptor channel.BackgroundTaskAdaptor, info *relaycommon.RelayInfo) {
 	ctx := context.Background()
+	defer service.ReleaseTaskSubmitSlot(task)
 
 	resultURL, rawBody, err := adaptor.ExecuteBackgroundTask(info)
 	if len(info.UpstreamRequestBody) > 0 {
@@ -663,6 +707,9 @@ func musicFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 // 仅当渠道类型为 Gemini 或 Vertex 时触发；其他渠道或出错时返回 nil。
 // 当非 OpenAI Video API 时，还会构建自定义格式的响应体。
 func tryRealtimeFetch(task *model.Task, isOpenAIVideoAPI bool) []byte {
+	if task == nil || task.AwaitingSubmit() {
+		return nil
+	}
 	channelModel, err := model.GetChannelById(task.ChannelId, true)
 	if err != nil {
 		return nil

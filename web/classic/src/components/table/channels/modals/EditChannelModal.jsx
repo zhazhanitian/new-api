@@ -46,6 +46,10 @@ import {
   Col,
   Highlight,
   Input,
+  InputNumber,
+  Select,
+  Radio,
+  RadioGroup,
   Tooltip,
   Collapse,
   Dropdown,
@@ -84,12 +88,227 @@ import {
   IconBolt,
   IconSearch,
   IconChevronDown,
+  IconPlus,
+  IconDelete,
 } from '@douyinfe/semi-icons';
 
 const { Text, Title } = Typography;
 
 const MODEL_MAPPING_EXAMPLE = {
   'gpt-3.5-turbo': 'gpt-3.5-turbo-0125',
+};
+
+function SubmitLimitField({ label, children }) {
+  return (
+    <div>
+      <Text type='tertiary' size='small' className='block mb-1'>
+        {label}
+      </Text>
+      {children}
+    </div>
+  );
+}
+
+function SubmitLimitList({ rows, models, onChange, t }) {
+  const list = Array.isArray(rows) ? rows : [];
+  const modelNames = (Array.isArray(models) ? models : String(models || '').split(','))
+    .map((model) => String(model || '').trim())
+    .filter(Boolean);
+  const knownModels = new Set(modelNames);
+  list.forEach((row) => {
+    const name = String(row?.model || '').trim();
+    if (name) {
+      knownModels.add(name);
+    }
+  });
+  const modelOptions = Array.from(knownModels).map((model) => ({
+    value: model,
+    label: model,
+  }));
+
+  const updateRow = (index, key, value) => {
+    onChange(
+      list.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, [key]: value } : row,
+      ),
+    );
+  };
+
+  const addRow = () => {
+    onChange([
+      ...list,
+      {
+        model: modelNames[0] || '',
+        mode: 'occupancy',
+        limit: 1,
+        window_sec: 1,
+        wait_minutes: 60,
+      },
+    ]);
+  };
+
+  return (
+    <div className='mb-4'>
+      <div className='flex items-center justify-between mb-1'>
+        <Text strong>{t('提交限制')}</Text>
+        <Button
+          size='small'
+          theme='light'
+          icon={<IconPlus />}
+          onClick={addRow}
+        >
+          {t('添加')}
+        </Button>
+      </div>
+      <Text type='tertiary' size='small' className='block mb-2'>
+        {t('只限制这一条渠道。没添加的模型会直接提交上游。')}
+      </Text>
+      {list.length === 0 ? (
+        <div
+          className='rounded-lg px-3 py-4 text-center'
+          style={{ border: '1px dashed var(--semi-color-border)' }}
+        >
+          <Text type='tertiary' size='small'>
+            {t('还没有限制')}
+          </Text>
+        </div>
+      ) : (
+        <div className='flex flex-col gap-3'>
+          {list.map((row, index) => {
+            const isWindow = row.mode === 'window';
+            return (
+              <div
+                key={`submit-limit-${index}`}
+                className='rounded-lg p-3'
+                style={{
+                  border: '1px solid var(--semi-color-border)',
+                  background: 'var(--semi-color-fill-0)',
+                }}
+              >
+                <div className='flex items-center justify-between mb-3'>
+                  <Text strong>
+                    {row.model
+                      ? row.model
+                      : t('规则 {{n}}', { n: index + 1 })}
+                  </Text>
+                  <Button
+                    size='small'
+                    type='danger'
+                    theme='borderless'
+                    icon={<IconDelete />}
+                    onClick={() =>
+                      onChange(list.filter((_, rowIndex) => rowIndex !== index))
+                    }
+                  >
+                    {t('删除')}
+                  </Button>
+                </div>
+                <div className='flex flex-col gap-3'>
+                  <SubmitLimitField label={t('模型')}>
+                    <Select
+                      filter
+                      allowCreate
+                      showClear
+                      style={{ width: '100%' }}
+                      placeholder={t('选择该渠道的模型，或直接输入')}
+                      optionList={modelOptions}
+                      value={row.model || undefined}
+                      onChange={(value) =>
+                        updateRow(index, 'model', value || '')
+                      }
+                    />
+                  </SubmitLimitField>
+                  <SubmitLimitField label={t('限制方式')}>
+                    <RadioGroup
+                      type='button'
+                      value={isWindow ? 'window' : 'occupancy'}
+                      onChange={(event) =>
+                        updateRow(index, 'mode', event.target.value)
+                      }
+                    >
+                      <Radio value='occupancy'>{t('占用量')}</Radio>
+                      <Radio value='window'>{t('时间窗')}</Radio>
+                    </RadioGroup>
+                    <Text type='tertiary' size='small' className='block mt-1'>
+                      {isWindow
+                        ? t('在窗口时间内最多向这个上游提交几次，提交被接受后就不再占用。')
+                        : t('同时最多有几个任务在上游执行，任务成功、失败或超时后释放。')}
+                    </Text>
+                  </SubmitLimitField>
+                  <div
+                    className='grid gap-3'
+                    style={{
+                      gridTemplateColumns:
+                        'repeat(auto-fit, minmax(140px, 1fr))',
+                    }}
+                  >
+                    <SubmitLimitField
+                      label={isWindow ? t('最多提交') : t('同时执行')}
+                    >
+                      <InputNumber
+                        min={1}
+                        style={{ width: '100%' }}
+                        suffix={isWindow ? t('次') : t('个')}
+                        value={Number(row.limit) > 0 ? Number(row.limit) : 1}
+                        onChange={(value) => updateRow(index, 'limit', value)}
+                      />
+                    </SubmitLimitField>
+                    {isWindow && (
+                      <SubmitLimitField label={t('窗口长度')}>
+                        <InputNumber
+                          min={1}
+                          style={{ width: '100%' }}
+                          suffix={t('秒')}
+                          value={
+                            Number(row.window_sec) > 0
+                              ? Number(row.window_sec)
+                              : 1
+                          }
+                          onChange={(value) =>
+                            updateRow(index, 'window_sec', value)
+                          }
+                        />
+                      </SubmitLimitField>
+                    )}
+                    <SubmitLimitField label={t('排队等待')}>
+                      <InputNumber
+                        min={1}
+                        style={{ width: '100%' }}
+                        suffix={t('分钟')}
+                        value={
+                          Number(row.wait_minutes) > 0
+                            ? Number(row.wait_minutes)
+                            : 60
+                        }
+                        onChange={(value) =>
+                          updateRow(index, 'wait_minutes', value)
+                        }
+                      />
+                    </SubmitLimitField>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const normalizeSubmitLimits = (rows) => {
+  if (!Array.isArray(rows)) {
+    return [];
+  }
+  return rows
+    .map((row) => ({
+      model: String(row?.model || '').trim(),
+      mode: row?.mode === 'window' ? 'window' : 'occupancy',
+      limit: Math.max(0, parseInt(row?.limit, 10) || 0),
+      window_sec: Math.max(1, parseInt(row?.window_sec, 10) || 1),
+      wait_minutes: Math.max(1, parseInt(row?.wait_minutes, 10) || 60),
+    }))
+    .filter((row) => row.model && row.limit > 0);
 };
 
 const STATUS_CODE_MAPPING_EXAMPLE = {
@@ -195,6 +414,7 @@ const EditChannelModal = (props) => {
     pass_through_body_enabled: false,
     system_prompt: '',
     system_prompt_override: false,
+    submit_limits: [],
     settings: '',
     // 仅 Vertex: 密钥格式（存入 settings.vertex_key_type）
     vertex_key_type: 'json',
@@ -517,6 +737,7 @@ const EditChannelModal = (props) => {
     proxy: '',
     pass_through_body_enabled: false,
     system_prompt: '',
+    submit_limits: [],
   });
   const showApiConfigCard = true; // 控制是否显示 API 配置卡片
   const getInitValues = () => ({ ...originInputs });
@@ -564,6 +785,11 @@ const EditChannelModal = (props) => {
     settings[key] = value;
     const settingsJson = JSON.stringify(settings);
     handleInputChange('settings', settingsJson);
+  };
+
+  const setSubmitLimits = (rows) => {
+    setInputs((prev) => ({ ...prev, submit_limits: rows }));
+    setChannelSettings((prev) => ({ ...prev, submit_limits: rows }));
   };
 
   const applyClipboardConfig = (config) => {
@@ -889,6 +1115,9 @@ const EditChannelModal = (props) => {
           data.system_prompt = parsedSettings.system_prompt || '';
           data.system_prompt_override =
             parsedSettings.system_prompt_override || false;
+          data.submit_limits = Array.isArray(parsedSettings.submit_limits)
+            ? parsedSettings.submit_limits
+            : [];
         } catch (error) {
           console.error('解析渠道设置失败:', error);
           data.force_format = false;
@@ -897,6 +1126,7 @@ const EditChannelModal = (props) => {
           data.pass_through_body_enabled = false;
           data.system_prompt = '';
           data.system_prompt_override = false;
+          data.submit_limits = [];
         }
       } else {
         data.force_format = false;
@@ -905,6 +1135,7 @@ const EditChannelModal = (props) => {
         data.pass_through_body_enabled = false;
         data.system_prompt = '';
         data.system_prompt_override = false;
+        data.submit_limits = [];
       }
 
       if (data.settings) {
@@ -1014,6 +1245,7 @@ const EditChannelModal = (props) => {
         pass_through_body_enabled: data.pass_through_body_enabled,
         system_prompt: data.system_prompt,
         system_prompt_override: data.system_prompt_override || false,
+        submit_limits: data.submit_limits || [],
       });
       initialModelsRef.current = (data.models || [])
         .map((model) => (model || '').trim())
@@ -1403,6 +1635,7 @@ const EditChannelModal = (props) => {
       pass_through_body_enabled: false,
       system_prompt: '',
       system_prompt_override: false,
+      submit_limits: [],
     });
     // 重置密钥模式状态
     setKeyMode('append');
@@ -1773,6 +2006,7 @@ const EditChannelModal = (props) => {
       pass_through_body_enabled: localInputs.pass_through_body_enabled || false,
       system_prompt: localInputs.system_prompt || '',
       system_prompt_override: localInputs.system_prompt_override || false,
+      submit_limits: normalizeSubmitLimits(inputs.submit_limits),
     };
     localInputs.setting = JSON.stringify(channelExtraSettings);
 
@@ -1854,6 +2088,7 @@ const EditChannelModal = (props) => {
     delete localInputs.pass_through_body_enabled;
     delete localInputs.system_prompt;
     delete localInputs.system_prompt_override;
+    delete localInputs.submit_limits;
     delete localInputs.is_enterprise_account;
     // 顶层的 vertex_key_type 不应发送给后端
     delete localInputs.vertex_key_type;
@@ -3617,6 +3852,13 @@ const EditChannelModal = (props) => {
                         {t('填入')}
                       </Button>
                     }
+                  />
+
+                  <SubmitLimitList
+                    rows={inputs.submit_limits}
+                    models={inputs.models}
+                    onChange={setSubmitLimits}
+                    t={t}
                   />
 
                   {/* Groups - Core Config */}

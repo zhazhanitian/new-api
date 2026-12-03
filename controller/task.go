@@ -16,6 +16,7 @@ import (
 
 // UpdateTaskBulk 薄入口，实际轮询逻辑在 service 层
 func UpdateTaskBulk() {
+	go relay.RunSubmitQueue()
 	service.TaskPollingLoop()
 }
 
