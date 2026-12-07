@@ -82,17 +82,48 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		return service.TaskErrorWrapperLocal(fmt.Errorf("request body must be a JSON object"), "invalid_request", http.StatusBadRequest)
 	}
 
-	modelID := info.OriginModelName
-	if _, ok := GetToolDef(modelID); !ok {
+	publicID := info.OriginModelName
+	_, embeddedVersion, _, ok := ResolveTool(publicID)
+	if !ok {
 		return service.TaskErrorWrapperLocal(
-			fmt.Errorf("unknown flow music model: %s", modelID),
+			fmt.Errorf("unknown flow music model: %s", publicID),
 			"unknown_model", http.StatusBadRequest,
 		)
 	}
+	if embeddedVersion != "" {
+		clientVersion, err := rawString(raw["version"])
+		if err != nil {
+			return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
+		}
+		if clientVersion != "" && clientVersion != embeddedVersion {
+			return service.TaskErrorWrapperLocal(
+				fmt.Errorf("version %q conflicts with model %s (%s)", clientVersion, publicID, embeddedVersion),
+				"version_conflict", http.StatusBadRequest,
+			)
+		}
+		if clientVersion == "" {
+			versionJSON, marshalErr := json.Marshal(embeddedVersion)
+			if marshalErr != nil {
+				return service.TaskErrorWrapperLocal(marshalErr, "invalid_request", http.StatusBadRequest)
+			}
+			raw["version"] = versionJSON
+		}
+	}
 
-	info.Action = modelID
+	info.Action = publicID
 	c.Set(contextKeyRequest, raw)
 	return nil
+}
+
+func rawString(raw json.RawMessage) (string, error) {
+	if versionMissing(raw) {
+		return "", nil
+	}
+	var value string
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return "", fmt.Errorf("version must be a string")
+	}
+	return strings.TrimSpace(value), nil
 }
 
 func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, error) {
@@ -136,8 +167,12 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 		return nil, fmt.Errorf("marshal upstream model: %w", err)
 	}
 	body["model"] = modelJSON
-	if def, ok := GetToolDef(info.OriginModelName); ok && def.HasVersion && versionMissing(body["version"]) {
-		versionJSON, marshalErr := json.Marshal(defaultVersion)
+	if _, embeddedVersion, def, ok := ResolveTool(info.OriginModelName); ok && def.HasVersion && versionMissing(body["version"]) {
+		version := defaultVersion
+		if embeddedVersion != "" {
+			version = embeddedVersion
+		}
+		versionJSON, marshalErr := json.Marshal(version)
 		if marshalErr != nil {
 			return nil, fmt.Errorf("marshal default version: %w", marshalErr)
 		}

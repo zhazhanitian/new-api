@@ -30,7 +30,11 @@ func EstimateBilling(c *gin.Context, info *relaycommon.RelayInfo) map[string]flo
 	if info == nil {
 		return nil
 	}
-	if _, ok := maxModeModels[info.OriginModelName]; !ok {
+	baseID, _, _, ok := ResolveTool(info.OriginModelName)
+	if !ok {
+		baseID = info.OriginModelName
+	}
+	if _, ok := maxModeModels[baseID]; !ok {
 		return nil
 	}
 	v, ok := c.Get("task_request")

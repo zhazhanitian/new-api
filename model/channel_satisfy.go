@@ -2,6 +2,7 @@ package model
 
 import (
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
 
@@ -24,8 +25,11 @@ func IsChannelEnabledForGroupModel(group string, modelName string, channelID int
 		return true
 	}
 	normalized := ratio_setting.FormatMatchingModelName(modelName)
-	if normalized != "" && normalized != modelName {
-		return isChannelIDInList(group2model2channels[group][normalized], channelID)
+	if normalized != "" && normalized != modelName && isChannelIDInList(group2model2channels[group][normalized], channelID) {
+		return true
+	}
+	if base, _, ok := constant.MusicModelBase(modelName); ok {
+		return isChannelIDInList(group2model2channels[group][base], channelID)
 	}
 	return false
 }
@@ -51,12 +55,22 @@ func isChannelEnabledForGroupModelDB(group string, modelName string, channelID i
 		return true
 	}
 	normalized := ratio_setting.FormatMatchingModelName(modelName)
-	if normalized == "" || normalized == modelName {
+	if normalized != "" && normalized != modelName {
+		count = 0
+		err = DB.Model(&Ability{}).
+			Where(commonGroupCol+" = ? and model = ? and channel_id = ? and enabled = ?", group, normalized, channelID, true).
+			Count(&count).Error
+		if err == nil && count > 0 {
+			return true
+		}
+	}
+	base, _, ok := constant.MusicModelBase(modelName)
+	if !ok {
 		return false
 	}
 	count = 0
 	err = DB.Model(&Ability{}).
-		Where(commonGroupCol+" = ? and model = ? and channel_id = ? and enabled = ?", group, normalized, channelID, true).
+		Where(commonGroupCol+" = ? and model = ? and channel_id = ? and enabled = ?", group, base, channelID, true).
 		Count(&count).Error
 	return err == nil && count > 0
 }

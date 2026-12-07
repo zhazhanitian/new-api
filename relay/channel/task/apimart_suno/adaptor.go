@@ -67,13 +67,30 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
 	}
 
-	modelID := info.OriginModelName
-	def, ok := GetToolDef(modelID)
+	publicID := info.OriginModelName
+	baseID, embeddedVersion, def, ok := ResolveTool(publicID)
 	if !ok {
 		return service.TaskErrorWrapperLocal(
-			fmt.Errorf("unknown suno model: %s", modelID),
+			fmt.Errorf("unknown suno model: %s", publicID),
 			"unknown_model", http.StatusBadRequest,
 		)
+	}
+
+	// 模型名里的版本与 custom_model_id 互斥，和显式 version 字段一样。
+	if embeddedVersion != "" && req.CustomModelID != "" {
+		return service.TaskErrorWrapperLocal(
+			fmt.Errorf("custom_model_id cannot be combined with versioned model %s", publicID),
+			"invalid_request", http.StatusBadRequest,
+		)
+	}
+	if embeddedVersion != "" && req.Version != "" && req.Version != embeddedVersion {
+		return service.TaskErrorWrapperLocal(
+			fmt.Errorf("version %q conflicts with model %s (%s)", req.Version, publicID, embeddedVersion),
+			"version_conflict", http.StatusBadRequest,
+		)
+	}
+	if embeddedVersion != "" && req.Version == "" {
+		req.Version = embeddedVersion
 	}
 
 	// version 与 custom_model_id 互斥（所有工具）
@@ -85,7 +102,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	}
 
 	// suno-music 专项：version 或 custom_model_id 至少提供一个
-	if modelID == "suno-music" && req.Version == "" && req.CustomModelID == "" {
+	if baseID == "suno-music" && req.Version == "" && req.CustomModelID == "" {
 		return service.TaskErrorWrapperLocal(
 			fmt.Errorf("suno-music requires either version (v6/v6-wild/v6-mini) or custom_model_id"),
 			"version_required", http.StatusBadRequest,
@@ -101,7 +118,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		if !slices.Contains(def.SupportedVersions, req.Version) {
 			return service.TaskErrorWrapperLocal(
 				fmt.Errorf("version %q is not supported for model %s; supported: %v",
-					req.Version, modelID, def.SupportedVersions),
+					req.Version, publicID, def.SupportedVersions),
 				"unsupported_version", http.StatusBadRequest,
 			)
 		}
@@ -123,7 +140,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	}
 
 	// inspo: 1-4 audio_urls
-	if modelID == "suno-inspo" {
+	if baseID == "suno-inspo" {
 		if len(req.AudioURLs) < 1 || len(req.AudioURLs) > 4 {
 			return service.TaskErrorWrapperLocal(
 				fmt.Errorf("inspo requires 1-4 audio_urls, got %d", len(req.AudioURLs)),
@@ -133,7 +150,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	}
 
 	// create-model: 6-24 audio_urls
-	if modelID == "suno-create-model" {
+	if baseID == "suno-create-model" {
 		if len(req.AudioURLs) < 6 || len(req.AudioURLs) > 24 {
 			return service.TaskErrorWrapperLocal(
 				fmt.Errorf("create-model requires 6-24 audio_urls, got %d", len(req.AudioURLs)),
@@ -143,7 +160,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	}
 
 	// download: format / formats 至少一个非空
-	if modelID == "suno-download" {
+	if baseID == "suno-download" {
 		if len(req.Formats) == 0 && strings.TrimSpace(req.Format) == "" {
 			return service.TaskErrorWrapperLocal(
 				fmt.Errorf("suno-download requires at least one format (use 'formats' or 'format')"),
@@ -153,7 +170,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	}
 
 	// cover: when custom=false (or inferred false), gpt_description is required
-	if modelID == "suno-cover" {
+	if baseID == "suno-cover" {
 		customVal := req.Custom != nil && *req.Custom
 		hasGPTDesc := strings.TrimSpace(req.GptDescription) != ""
 		hasPromptOrTags := strings.TrimSpace(req.Prompt) != "" || strings.TrimSpace(req.Tags) != ""
@@ -166,7 +183,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	}
 
 	// sounds: bpm range 1-300
-	if modelID == "suno-sounds" && req.BPM != nil {
+	if baseID == "suno-sounds" && req.BPM != nil {
 		if *req.BPM < 1 || *req.BPM > 300 {
 			return service.TaskErrorWrapperLocal(
 				fmt.Errorf("bpm must be between 1 and 300, got %d", *req.BPM),
@@ -176,7 +193,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	}
 
 	// adjust_speed: 0.25-4
-	if modelID == "suno-adjust-speed" && req.Speed != nil {
+	if baseID == "suno-adjust-speed" && req.Speed != nil {
 		if *req.Speed < 0.25 || *req.Speed > 4.0 {
 			return service.TaskErrorWrapperLocal(
 				fmt.Errorf("speed must be between 0.25 and 4, got %g", *req.Speed),
@@ -199,7 +216,7 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
 	}
 
-	info.Action = modelID
+	info.Action = publicID
 	c.Set("task_request", &req)
 	return nil
 }
@@ -348,20 +365,23 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 		return nil, fmt.Errorf("task_request has unexpected type")
 	}
 
-	modelID := info.OriginModelName
-	def, _ := GetToolDef(modelID)
+	publicID := info.OriginModelName
+	baseID, _, def, ok := ResolveTool(publicID)
+	if !ok {
+		return nil, fmt.Errorf("unknown model: %s", publicID)
+	}
 
 	// 将用户传入的内部 task_id(s) 翻译为 APIMart 上游 task_id(s)
 	req = translateTaskIDs(req, def, info.UserId)
 
-	body := buildUpstreamBody(req, modelID, def)
+	body := buildUpstreamBody(req, baseID, def)
 	data, err := common.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("marshal request body: %w", err)
 	}
 
 	upstreamURL, _ := a.BuildRequestURL(info)
-	logger.LogInfo(c, fmt.Sprintf("[apimart-suno] submit request: model=%s url=%s body=%s", modelID, upstreamURL, string(data)))
+	logger.LogInfo(c, fmt.Sprintf("[apimart-suno] submit request: model=%s url=%s body=%s", publicID, upstreamURL, string(data)))
 
 	return bytes.NewReader(data), nil
 }

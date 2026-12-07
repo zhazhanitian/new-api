@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 
 	"github.com/samber/lo"
 	"gorm.io/gorm"
@@ -104,6 +105,17 @@ func getChannelQuery(group string, model string, retry int) (*gorm.DB, error) {
 }
 
 func GetChannel(group string, model string, retry int) (*Channel, error) {
+	channel, err := getChannelForModel(group, model, retry)
+	if err == nil && channel != nil {
+		return channel, nil
+	}
+	if base, _, ok := constant.MusicModelBase(model); ok {
+		return GetChannel(group, base, retry)
+	}
+	return channel, err
+}
+
+func getChannelForModel(group string, model string, retry int) (*Channel, error) {
 	var abilities []Ability
 
 	var err error = nil

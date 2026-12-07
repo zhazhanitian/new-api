@@ -44,12 +44,43 @@ func TestChannelType(t *testing.T) {
 }
 
 func TestGetToolDef_AllModelsRegistered(t *testing.T) {
-	if len(ModelList) != len(toolDefs) {
+	if len(ModelList) != len(toolDefs)+len(constant.FlowVersionedModels)*len(constant.FlowMusicVersions) {
 		t.Fatalf("ModelList has %d models, toolDefs has %d", len(ModelList), len(toolDefs))
 	}
 	for _, m := range ModelList {
 		if _, ok := GetToolDef(m); !ok {
 			t.Errorf("model %q has no ToolDef", m)
+		}
+	}
+	for id := range toolDefs {
+		found := false
+		for _, m := range ModelList {
+			if m == id {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("tool %q missing from ModelList", id)
+		}
+	}
+}
+
+func TestVersionedModelsMatchTools(t *testing.T) {
+	listed := make(map[string]struct{}, len(constant.FlowVersionedModels))
+	for _, id := range constant.FlowVersionedModels {
+		listed[id] = struct{}{}
+		def, ok := toolDefs[id]
+		if !ok || !def.HasVersion {
+			t.Errorf("%s is listed as versioned but HasVersion is false", id)
+		}
+	}
+	for id, def := range toolDefs {
+		if !def.HasVersion {
+			continue
+		}
+		if _, ok := listed[id]; !ok {
+			t.Errorf("%s has a version but is missing from FlowVersionedModels", id)
 		}
 	}
 }
@@ -280,5 +311,67 @@ func TestParseTaskResult_ResultURLPriority(t *testing.T) {
 				t.Fatalf("reason = %s", info.Reason)
 			}
 		})
+	}
+}
+
+func TestVersionedModelID_FillsVersion(t *testing.T) {
+	c := newTestContext(map[string]any{
+		"model":         "flowmusic-extend-lyria-3.5",
+		"clip_id":       "clip_1",
+		"extend_from_s": 10,
+	})
+	info := newRelayInfo("flowmusic-extend-lyria-3.5")
+	a := &TaskAdaptor{}
+	if err := a.ValidateRequestAndSetAction(c, info); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	if info.Action != "flowmusic-extend-lyria-3.5" {
+		t.Fatalf("action = %s", info.Action)
+	}
+	url, err := a.BuildRequestURL(info)
+	if err != nil {
+		t.Fatalf("url: %v", err)
+	}
+	if url != "https://apib.ai/v1/music/generations/extendFlowMusic" {
+		t.Fatalf("url = %s", url)
+	}
+	reader, err := a.BuildRequestBody(c, info)
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	var got map[string]json.RawMessage
+	if err := json.NewDecoder(reader).Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if string(got["model"]) != `"flowmusic"` {
+		t.Fatalf("model = %s", got["model"])
+	}
+	if string(got["version"]) != `"lyria-3.5"` {
+		t.Fatalf("version = %s", got["version"])
+	}
+}
+
+func TestVersionedModelID_Conflict(t *testing.T) {
+	c := newTestContext(map[string]any{
+		"model":   "flowmusic-lyria-3.5",
+		"version": "lyria-3-pro",
+		"lyrics":  "黑夜再长也会天亮",
+	})
+	if err := (&TaskAdaptor{}).ValidateRequestAndSetAction(c, newRelayInfo("flowmusic-lyria-3.5")); err == nil {
+		t.Fatal("expected version conflict")
+	}
+
+	c = newTestContext(map[string]any{
+		"model":   "flowmusic-lyria-3.5",
+		"version": "lyria-3.5",
+		"lyrics":  "黑夜再长也会天亮",
+	})
+	if err := (&TaskAdaptor{}).ValidateRequestAndSetAction(c, newRelayInfo("flowmusic-lyria-3.5")); err != nil {
+		t.Fatalf("matching version should pass: %v", err)
+	}
+
+	c = newTestContext(map[string]any{"model": "flowmusic-lyrics-lyria-3.5", "prompt": "主题"})
+	if err := (&TaskAdaptor{}).ValidateRequestAndSetAction(c, newRelayInfo("flowmusic-lyrics-lyria-3.5")); err == nil {
+		t.Fatal("expected unknown model")
 	}
 }

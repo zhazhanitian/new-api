@@ -1,5 +1,11 @@
 package apimart_suno
 
+import "github.com/QuantumNous/new-api/constant"
+
+func init() {
+	ModelList = append(ModelList, constant.ExpandVersionedModelIDs(constant.SunoVersionedModels, constant.SunoMusicVersions)...)
+}
+
 var ModelList = []string{
 	"suno-music",
 	"suno-lyrics",

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/types"
 )
@@ -278,54 +279,54 @@ var defaultModelRatio = map[string]float64{
 
 var defaultModelPrice = map[string]float64{
 	// Legacy Suno (old proxy protocol, ChannelType=36)
-	"suno_music":                     0.1,
-	"suno_lyrics":                    0.01,
+	"suno_music":  0.1,
+	"suno_lyrics": 0.01,
 	// APIMart Suno (ChannelType=60) — prices in USD (1 Credit = $0.10)
-	"suno-music":              0.05,    // 0.5 Credits
-	"suno-lyrics":             0.008,   // 0.08 Credits
-	"suno-aligned-lyrics":     0.0008,  // 0.008 Credits
-	"suno-bpm":                0.0008,  // 0.008 Credits
-	"suno-concat":             0.004,   // 0.04 Credits
-	"suno-generate-video":     0.004,   // 0.04 Credits
-	"suno-persona":            0.004,   // 0.04 Credits
-	"suno-upload":             0.004,   // 0.04 Credits
-	"suno-upsample-tags":      0.004,   // 0.04 Credits
-	"suno-crop":               0.008,   // 0.08 Credits
-	"suno-fade-in":            0.008,   // 0.08 Credits
-	"suno-fade-out":           0.008,   // 0.08 Credits
-	"suno-remove-section":     0.008,   // 0.08 Credits
-	"suno-sounds":             0.0096,  // 0.096 Credits
-	"suno-create-voice":       0.016,   // 0.16 Credits
-	"suno-adjust-speed":       0.024,   // 0.24 Credits
-	"suno-add-instrumental":   0.05,    // 0.5 Credits
-	"suno-add-stem":           0.05,    // 0.5 Credits
-	"suno-add-vocals":         0.05,    // 0.5 Credits
-	"suno-cover":              0.05,    // 0.5 Credits
-	"suno-extend":             0.05,    // 0.5 Credits
-	"suno-mashup":             0.05,    // 0.5 Credits
-	"suno-midi":               0.05,    // 0.5 Credits
-	"suno-remaster":           0.05,    // 0.5 Credits
-	"suno-replace-section":    0.05,    // 0.5 Credits
-	"suno-sample":             0.05,    // 0.5 Credits
-	"suno-inspo":              0.068,   // 0.68 Credits
-	"suno-stems":              0.1,     // 1.0 Credits
-	"suno-stems-all":          0.24,    // 2.4 Credits
+	"suno-music":            0.05,   // 0.5 Credits
+	"suno-lyrics":           0.008,  // 0.08 Credits
+	"suno-aligned-lyrics":   0.0008, // 0.008 Credits
+	"suno-bpm":              0.0008, // 0.008 Credits
+	"suno-concat":           0.004,  // 0.04 Credits
+	"suno-generate-video":   0.004,  // 0.04 Credits
+	"suno-persona":          0.004,  // 0.04 Credits
+	"suno-upload":           0.004,  // 0.04 Credits
+	"suno-upsample-tags":    0.004,  // 0.04 Credits
+	"suno-crop":             0.008,  // 0.08 Credits
+	"suno-fade-in":          0.008,  // 0.08 Credits
+	"suno-fade-out":         0.008,  // 0.08 Credits
+	"suno-remove-section":   0.008,  // 0.08 Credits
+	"suno-sounds":           0.0096, // 0.096 Credits
+	"suno-create-voice":     0.016,  // 0.16 Credits
+	"suno-adjust-speed":     0.024,  // 0.24 Credits
+	"suno-add-instrumental": 0.05,   // 0.5 Credits
+	"suno-add-stem":         0.05,   // 0.5 Credits
+	"suno-add-vocals":       0.05,   // 0.5 Credits
+	"suno-cover":            0.05,   // 0.5 Credits
+	"suno-extend":           0.05,   // 0.5 Credits
+	"suno-mashup":           0.05,   // 0.5 Credits
+	"suno-midi":             0.05,   // 0.5 Credits
+	"suno-remaster":         0.05,   // 0.5 Credits
+	"suno-replace-section":  0.05,   // 0.5 Credits
+	"suno-sample":           0.05,   // 0.5 Credits
+	"suno-inspo":            0.068,  // 0.68 Credits
+	"suno-stems":            0.1,    // 1.0 Credits
+	"suno-stems-all":        0.24,   // 2.4 Credits
 	// V6 新增 (suno-vox/suno-wav 已废弃，移除)
-	"suno-download":           0.0016,  // 0.016 Credits
-	"suno-upload-cover":       0.05,    // 0.5 Credits
-	"suno-upload-extend":      0.05,    // 0.5 Credits
-	"suno-create-model":       0.96,    // 9.6 Credits
+	"suno-download":      0.0016, // 0.016 Credits
+	"suno-upload-cover":  0.05,   // 0.5 Credits
+	"suno-upload-extend": 0.05,   // 0.5 Credits
+	"suno-create-model":  0.96,   // 9.6 Credits
 	// APIMart Flow Music (ChannelType=63). Gold tier.
 	// ModelPrice = Credits × $0.10 × 7 / 7.3, so platform CNY matches APIMart's 1 USD = 7 CNY.
-	"flowmusic":               0.057534, // 0.6 Credits → ¥0.42
-	"flowmusic-extend":        0.057534, // 0.6 Credits → ¥0.42
-	"flowmusic-replace":       0.057534, // 0.6 Credits → ¥0.42
-	"flowmusic-cover":         0.057534, // 0.6 Credits → ¥0.42
-	"flowmusic-stems":         0.057534, // 0.6 Credits → ¥0.42
-	"flowmusic-lyrics":        0.019178, // 0.2 Credits → ¥0.14
-	"flowmusic-download":      0.019178, // 0.2 Credits → ¥0.14
-	"flowmusic-video":         0.019178, // 0.2 Credits → ¥0.14
-	"flowmusic-upload":        0.009589, // 0.1 Credits → ¥0.07
+	"flowmusic":                      0.057534, // 0.6 Credits → ¥0.42
+	"flowmusic-extend":               0.057534, // 0.6 Credits → ¥0.42
+	"flowmusic-replace":              0.057534, // 0.6 Credits → ¥0.42
+	"flowmusic-cover":                0.057534, // 0.6 Credits → ¥0.42
+	"flowmusic-stems":                0.057534, // 0.6 Credits → ¥0.42
+	"flowmusic-lyrics":               0.019178, // 0.2 Credits → ¥0.14
+	"flowmusic-download":             0.019178, // 0.2 Credits → ¥0.14
+	"flowmusic-video":                0.019178, // 0.2 Credits → ¥0.14
+	"flowmusic-upload":               0.009589, // 0.1 Credits → ¥0.07
 	"dall-e-3":                       0.04,
 	"imagen-3.0-generate-002":        0.03,
 	"black-forest-labs/flux-1.1-pro": 0.04,
@@ -416,6 +417,12 @@ func GetModelPrice(name string, printErr bool) (float64, bool) {
 
 	if price, ok := modelPriceMap.Get(name); ok {
 		return price, true
+	}
+	// suno-music-v6 / flowmusic-lyria-3.5 与原模型同价。单独配过的新 ID 优先走上面的精确匹配。
+	if base, _, ok := constant.MusicModelBase(name); ok {
+		if price, found := modelPriceMap.Get(base); found {
+			return price, true
+		}
 	}
 
 	if strings.HasSuffix(name, CompactModelSuffix) {

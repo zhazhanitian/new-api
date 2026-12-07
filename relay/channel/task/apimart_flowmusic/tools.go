@@ -1,5 +1,7 @@
 package apimart_flowmusic
 
+import "github.com/QuantumNous/new-api/constant"
+
 // defaultVersion is Lyria 3 Pro. Clients may omit version; the gateway fills it in.
 const defaultVersion = "lyria-3-pro"
 
@@ -23,7 +25,26 @@ var toolDefs = map[string]ToolDef{
 	"flowmusic-video":    {Path: "videoClipFlowMusic"},
 }
 
+// ResolveTool maps a public model ID to its base tool.
+// flowmusic-lyria-3.5 resolves to flowmusic with embedded version lyria-3.5.
+// A base tool ID resolves with an empty embedded version.
+func ResolveTool(modelID string) (baseID, embeddedVersion string, def ToolDef, ok bool) {
+	if base, version, alias := constant.MusicModelBase(modelID); alias {
+		def, ok = toolDefs[base]
+		if !ok || !def.HasVersion {
+			return "", "", ToolDef{}, false
+		}
+		return base, version, def, true
+	}
+	def, ok = toolDefs[modelID]
+	if !ok {
+		return "", "", ToolDef{}, false
+	}
+	return modelID, "", def, true
+}
+
+// GetToolDef returns the ToolDef for a base tool ID or a versioned model ID.
 func GetToolDef(modelID string) (ToolDef, bool) {
-	def, ok := toolDefs[modelID]
+	_, _, def, ok := ResolveTool(modelID)
 	return def, ok
 }

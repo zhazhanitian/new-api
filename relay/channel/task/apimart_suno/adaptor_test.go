@@ -107,7 +107,7 @@ func TestValidate_MusicVersionRequired(t *testing.T) {
 func TestValidate_MusicVersionValid(t *testing.T) {
 	t.Parallel()
 	a := &TaskAdaptor{}
-	c := newTestContext(map[string]any{"model": "suno-music", "version": "v5", "prompt": "test"})
+	c := newTestContext(map[string]any{"model": "suno-music", "version": "v6", "prompt": "test"})
 	info := newRelayInfo("suno-music")
 	taskErr := a.ValidateRequestAndSetAction(c, info)
 	if taskErr != nil {
@@ -130,7 +130,7 @@ func TestValidate_NoVersionToolIgnoresVersion(t *testing.T) {
 	t.Parallel()
 	a := &TaskAdaptor{}
 	// suno-lyrics has no version dimension; passing version should be silently ignored
-	c := newTestContext(map[string]any{"model": "suno-lyrics", "version": "v5", "prompt": "test"})
+	c := newTestContext(map[string]any{"model": "suno-lyrics", "version": "v6", "prompt": "test"})
 	info := newRelayInfo("suno-lyrics")
 	taskErr := a.ValidateRequestAndSetAction(c, info)
 	if taskErr != nil {
@@ -149,7 +149,7 @@ func TestValidate_SoundsVersionRestricted(t *testing.T) {
 	a := &TaskAdaptor{}
 
 	t.Run("valid_v5", func(t *testing.T) {
-		c := newTestContext(map[string]any{"model": "suno-sounds", "version": "v5", "prompt": "rain"})
+		c := newTestContext(map[string]any{"model": "suno-sounds", "version": "v6", "prompt": "rain"})
 		info := newRelayInfo("suno-sounds")
 		if err := a.ValidateRequestAndSetAction(c, info); err != nil {
 			t.Fatalf("unexpected error: %s", err.Error)
@@ -167,8 +167,8 @@ func TestValidate_SoundsVersionRestricted(t *testing.T) {
 func TestValidate_AddStemOnlyV55(t *testing.T) {
 	t.Parallel()
 	a := &TaskAdaptor{}
-	t.Run("valid_v5.5", func(t *testing.T) {
-		c := newTestContext(map[string]any{"model": "suno-add-stem", "version": "v5.5", "task_id": "task_abc"})
+	t.Run("valid_v6", func(t *testing.T) {
+		c := newTestContext(map[string]any{"model": "suno-add-stem", "version": "v6", "task_id": "task_abc"})
 		info := newRelayInfo("suno-add-stem")
 		if err := a.ValidateRequestAndSetAction(c, info); err != nil {
 			t.Fatalf("unexpected error: %s", err.Error)
@@ -188,7 +188,7 @@ func TestValidate_AddStemOnlyV55(t *testing.T) {
 func TestValidate_MissingTaskID(t *testing.T) {
 	t.Parallel()
 	a := &TaskAdaptor{}
-	c := newTestContext(map[string]any{"model": "suno-extend", "version": "v5", "continue_at": 30})
+	c := newTestContext(map[string]any{"model": "suno-extend", "version": "v6", "continue_at": 30})
 	// task_id missing
 	info := newRelayInfo("suno-extend")
 	taskErr := a.ValidateRequestAndSetAction(c, info)
@@ -203,7 +203,7 @@ func TestValidate_MissingTaskID(t *testing.T) {
 func TestValidate_MissingContinueAt(t *testing.T) {
 	t.Parallel()
 	a := &TaskAdaptor{}
-	c := newTestContext(map[string]any{"model": "suno-extend", "version": "v5", "task_id": "task_abc"})
+	c := newTestContext(map[string]any{"model": "suno-extend", "version": "v6", "task_id": "task_abc"})
 	info := newRelayInfo("suno-extend")
 	taskErr := a.ValidateRequestAndSetAction(c, info)
 	if taskErr == nil {
@@ -216,14 +216,14 @@ func TestValidate_MashupRequiresExactly2TaskIDs(t *testing.T) {
 	a := &TaskAdaptor{}
 
 	t.Run("one_task_id", func(t *testing.T) {
-		c := newTestContext(map[string]any{"model": "suno-mashup", "version": "v5", "task_ids": []string{"id1"}})
+		c := newTestContext(map[string]any{"model": "suno-mashup", "version": "v6", "task_ids": []string{"id1"}})
 		info := newRelayInfo("suno-mashup")
 		if err := a.ValidateRequestAndSetAction(c, info); err == nil {
 			t.Fatal("expected error for 1 task_id, got nil")
 		}
 	})
 	t.Run("two_task_ids", func(t *testing.T) {
-		c := newTestContext(map[string]any{"model": "suno-mashup", "version": "v5", "task_ids": []string{"id1", "id2"}})
+		c := newTestContext(map[string]any{"model": "suno-mashup", "version": "v6", "task_ids": []string{"id1", "id2"}})
 		info := newRelayInfo("suno-mashup")
 		if err := a.ValidateRequestAndSetAction(c, info); err != nil {
 			t.Fatalf("unexpected error for 2 task_ids: %s", err.Error)
@@ -236,7 +236,7 @@ func TestValidate_InspoAudioURLsBounds(t *testing.T) {
 	a := &TaskAdaptor{}
 
 	t.Run("zero_urls", func(t *testing.T) {
-		c := newTestContext(map[string]any{"model": "suno-inspo", "version": "v5", "audio_urls": []string{}})
+		c := newTestContext(map[string]any{"model": "suno-inspo", "version": "v6", "audio_urls": []string{}})
 		info := newRelayInfo("suno-inspo")
 		if err := a.ValidateRequestAndSetAction(c, info); err == nil {
 			t.Fatal("expected error for 0 audio_urls")
@@ -244,7 +244,7 @@ func TestValidate_InspoAudioURLsBounds(t *testing.T) {
 	})
 	t.Run("five_urls", func(t *testing.T) {
 		c := newTestContext(map[string]any{
-			"model": "suno-inspo", "version": "v5",
+			"model": "suno-inspo", "version": "v6",
 			"audio_urls": []string{"u1", "u2", "u3", "u4", "u5"},
 		})
 		info := newRelayInfo("suno-inspo")
@@ -254,7 +254,7 @@ func TestValidate_InspoAudioURLsBounds(t *testing.T) {
 	})
 	t.Run("two_urls_valid", func(t *testing.T) {
 		c := newTestContext(map[string]any{
-			"model": "suno-inspo", "version": "v5",
+			"model": "suno-inspo", "version": "v6",
 			"audio_urls": []string{"u1", "u2"},
 		})
 		info := newRelayInfo("suno-inspo")
@@ -285,7 +285,7 @@ func TestValidate_StyleWeightOutOfRange(t *testing.T) {
 	t.Parallel()
 	a := &TaskAdaptor{}
 	sw := 1.5
-	c := newTestContext(map[string]any{"model": "suno-music", "version": "v5", "style_weight": sw})
+	c := newTestContext(map[string]any{"model": "suno-music", "version": "v6", "style_weight": sw})
 	info := newRelayInfo("suno-music")
 	if err := a.ValidateRequestAndSetAction(c, info); err == nil {
 		t.Error("style_weight 1.5 should fail")
@@ -296,13 +296,13 @@ func TestValidate_SoundsBPMRange(t *testing.T) {
 	t.Parallel()
 	a := &TaskAdaptor{}
 	// BPM 0 → fail
-	c := newTestContext(map[string]any{"model": "suno-sounds", "version": "v5", "prompt": "x", "bpm": 0})
+	c := newTestContext(map[string]any{"model": "suno-sounds", "version": "v6", "prompt": "x", "bpm": 0})
 	info := newRelayInfo("suno-sounds")
 	if err := a.ValidateRequestAndSetAction(c, info); err == nil {
 		t.Error("bpm=0 should fail")
 	}
 	// BPM 301 → fail
-	c2 := newTestContext(map[string]any{"model": "suno-sounds", "version": "v5", "prompt": "x", "bpm": 301})
+	c2 := newTestContext(map[string]any{"model": "suno-sounds", "version": "v6", "prompt": "x", "bpm": 301})
 	info2 := newRelayInfo("suno-sounds")
 	if err := a.ValidateRequestAndSetAction(c2, info2); err == nil {
 		t.Error("bpm=301 should fail")
@@ -506,7 +506,7 @@ func TestBuildUpstreamBody_UpsampleTags(t *testing.T) {
 func TestGetTaskAdaptor_ChannelType(t *testing.T) {
 	t.Parallel()
 	platform := constant.TaskPlatform("60") // strconv.Itoa(ChannelTypeAPIMartSuno)
-	_ = platform // Just confirms the constant is 60
+	_ = platform                            // Just confirms the constant is 60
 	if constant.ChannelTypeAPIMartSuno != 60 {
 		t.Errorf("ChannelTypeAPIMartSuno = %d, want 60", constant.ChannelTypeAPIMartSuno)
 	}
@@ -516,8 +516,29 @@ func TestGetTaskAdaptor_ChannelType(t *testing.T) {
 
 func TestModelList_HasExpectedCount(t *testing.T) {
 	t.Parallel()
-	if len(ModelList) != 31 {
-		t.Errorf("ModelList has %d entries, want 31", len(ModelList))
+	want := len(toolDefs) + len(constant.SunoVersionedModels)*len(constant.SunoMusicVersions)
+	if len(ModelList) != want {
+		t.Errorf("ModelList has %d entries, want %d", len(ModelList), want)
+	}
+}
+
+func TestVersionedModelsMatchTools(t *testing.T) {
+	t.Parallel()
+	listed := make(map[string]struct{}, len(constant.SunoVersionedModels))
+	for _, id := range constant.SunoVersionedModels {
+		listed[id] = struct{}{}
+		def, ok := toolDefs[id]
+		if !ok || len(def.SupportedVersions) == 0 {
+			t.Errorf("%s is listed as versioned but has no supported versions", id)
+		}
+	}
+	for id, def := range toolDefs {
+		if len(def.SupportedVersions) == 0 {
+			continue
+		}
+		if _, ok := listed[id]; !ok {
+			t.Errorf("%s supports version but is missing from SunoVersionedModels", id)
+		}
 	}
 }
 
@@ -581,5 +602,69 @@ func TestFetchTask_MissingTaskID(t *testing.T) {
 	_, err := a.FetchTask("https://apib.ai", "key", map[string]any{}, "")
 	if err == nil {
 		t.Fatal("expected error for missing task_id")
+	}
+}
+
+func TestVersionedModelID_FillsVersionAndRoutesBaseTool(t *testing.T) {
+	t.Parallel()
+	a := &TaskAdaptor{}
+	c := newTestContext(map[string]any{
+		"model":           "suno-upload-cover-v6-wild",
+		"prompt":          "cover this",
+		"audio_url":       "https://example.com/a.mp3",
+		"gpt_description": "lo-fi",
+	})
+	info := newRelayInfo("suno-upload-cover-v6-wild")
+	if err := a.ValidateRequestAndSetAction(c, info); err != nil {
+		t.Fatalf("validate: %s", err.Error)
+	}
+	if info.Action != "suno-upload-cover-v6-wild" {
+		t.Fatalf("action = %s", info.Action)
+	}
+	reader, err := a.BuildRequestBody(c, info)
+	if err != nil {
+		t.Fatalf("build body: %v", err)
+	}
+	var got map[string]any
+	if err := json.NewDecoder(reader).Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got["model"] != "suno" {
+		t.Fatalf("upstream model = %v", got["model"])
+	}
+	if got["version"] != "v6-wild" {
+		t.Fatalf("version = %v", got["version"])
+	}
+	url, err := a.BuildRequestURL(info)
+	if err != nil {
+		t.Fatalf("url: %v", err)
+	}
+	if url != "https://apib.ai/v1/music/generations/uploadCover" {
+		t.Fatalf("url = %s", url)
+	}
+}
+
+func TestVersionedModelID_ConflictAndCustomModel(t *testing.T) {
+	t.Parallel()
+	a := &TaskAdaptor{}
+
+	c := newTestContext(map[string]any{"model": "suno-music-v6", "version": "v6-mini", "prompt": "test"})
+	if err := a.ValidateRequestAndSetAction(c, newRelayInfo("suno-music-v6")); err == nil {
+		t.Fatal("expected version conflict")
+	}
+
+	c = newTestContext(map[string]any{"model": "suno-music-v6", "custom_model_id": "cm_123", "prompt": "test"})
+	if err := a.ValidateRequestAndSetAction(c, newRelayInfo("suno-music-v6")); err == nil {
+		t.Fatal("expected custom_model_id conflict")
+	}
+
+	c = newTestContext(map[string]any{"model": "suno-music-v6", "version": "v6", "prompt": "test"})
+	if err := a.ValidateRequestAndSetAction(c, newRelayInfo("suno-music-v6")); err != nil {
+		t.Fatalf("matching version should pass: %s", err.Error)
+	}
+
+	c = newTestContext(map[string]any{"model": "suno-lyrics-v6", "prompt": "test"})
+	if err := a.ValidateRequestAndSetAction(c, newRelayInfo("suno-lyrics-v6")); err == nil {
+		t.Fatal("expected unknown model for a tool without a version")
 	}
 }

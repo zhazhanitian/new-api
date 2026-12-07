@@ -1,7 +1,13 @@
 package apimart_suno
 
+import (
+	"slices"
+
+	"github.com/QuantumNous/new-api/constant"
+)
+
 // allVersions lists every Suno V6 model version supported by APIMart.
-var allVersions = []string{"v6", "v6-wild", "v6-mini"}
+var allVersions = constant.SunoMusicVersions
 
 // ToolDef describes the upstream routing and validation rules for one APIMart Suno tool.
 type ToolDef struct {
@@ -202,15 +208,33 @@ var toolDefs = map[string]ToolDef{
 	},
 	"suno-create-model": {
 		// 创建自定义模型（6-24 条参考音频）
-		Path:          "createModel",
+		Path:           "createModel",
 		RequiredFields: []string{"name"},
-		UsesAudioURLs: true,
-		NoTaskID:      true,
+		UsesAudioURLs:  true,
+		NoTaskID:       true,
 	},
 }
 
-// GetToolDef returns the ToolDef for the given model ID, or (zero, false) if not found.
+// ResolveTool maps a public model ID to its base tool.
+// suno-music-v6 resolves to suno-music with embedded version v6.
+// A base tool ID resolves with an empty embedded version.
+func ResolveTool(modelID string) (baseID, embeddedVersion string, def ToolDef, ok bool) {
+	if base, version, alias := constant.MusicModelBase(modelID); alias {
+		def, ok = toolDefs[base]
+		if !ok || !slices.Contains(def.SupportedVersions, version) {
+			return "", "", ToolDef{}, false
+		}
+		return base, version, def, true
+	}
+	def, ok = toolDefs[modelID]
+	if !ok {
+		return "", "", ToolDef{}, false
+	}
+	return modelID, "", def, true
+}
+
+// GetToolDef returns the ToolDef for a base tool ID or a versioned model ID.
 func GetToolDef(modelID string) (ToolDef, bool) {
-	def, ok := toolDefs[modelID]
+	_, _, def, ok := ResolveTool(modelID)
 	return def, ok
 }
