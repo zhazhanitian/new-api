@@ -422,6 +422,18 @@ func (a *TaskAdaptor) buildVideoRequestBody(c *gin.Context, info *relaycommon.Re
 
 	var meta videoTaskMetadata
 	_ = taskcommon.UnmarshalMetadata(taskReq.Metadata, &meta)
+	if enabled, ok := taskcommon.GenerateAudioEnabled(taskReq.Metadata); ok {
+		meta.AudioGeneration = "Disabled"
+		if enabled {
+			meta.AudioGeneration = "Enabled"
+		}
+	}
+	if enabled, ok := taskcommon.PromptExtendEnabled(taskReq.Metadata); ok {
+		meta.EnhancePrompt = "Disabled"
+		if enabled {
+			meta.EnhancePrompt = "Enabled"
+		}
+	}
 
 	lookupModel := resolveModelName(info)
 	tencentModelName := getVideoModelName(lookupModel)

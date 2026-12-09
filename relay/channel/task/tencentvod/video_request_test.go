@@ -41,6 +41,28 @@ func TestBuildVideoRequestBodyReferenceImagesAndSeed(t *testing.T) {
 	require.Equal(t, "Image", gjson.GetBytes(body, "FileInfos.0.Category").String())
 }
 
+func TestBuildVideoRequestBodyAcceptsUnifiedAudioAndPrompt(t *testing.T) {
+	body, _ := buildVideoBody(t, "kling-video-2.5", relaycommon.TaskSubmitReq{
+		Prompt: "a cat",
+		Metadata: map[string]interface{}{
+			"generate_audio": false,
+			"prompt_extend":  true,
+		},
+	})
+	require.Equal(t, "Disabled", gjson.GetBytes(body, "OutputConfig.AudioGeneration").String())
+	require.Equal(t, "Enabled", gjson.GetBytes(body, "EnhancePrompt").String())
+
+	legacy, _ := buildVideoBody(t, "kling-video-2.5", relaycommon.TaskSubmitReq{
+		Prompt: "a cat",
+		Metadata: map[string]interface{}{
+			"audio_generation": "Enabled",
+			"enhance_prompt":   "Disabled",
+		},
+	})
+	require.Equal(t, "Enabled", gjson.GetBytes(legacy, "OutputConfig.AudioGeneration").String())
+	require.Equal(t, "Disabled", gjson.GetBytes(legacy, "EnhancePrompt").String())
+}
+
 func TestBuildVideoRequestBodyKlingWithoutFilesKeepsAspectRatio(t *testing.T) {
 	body, info := buildVideoBody(t, "kling-video-2.5", relaycommon.TaskSubmitReq{
 		Prompt: "a cat",

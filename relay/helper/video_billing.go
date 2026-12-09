@@ -94,7 +94,29 @@ func PatchVideoBillingBody(body []byte) []byte {
 		}
 		out = patched
 	}
+	// 计价公式仍读取历史键。只改这份副本，请求体和上游转换不变。
+	if enabled, ok := taskcommon.GenerateAudioEnabled(req.Metadata); ok {
+		patched, err := sjson.SetBytes(out, "metadata.audio_generation", enabledDisabled(enabled))
+		if err != nil {
+			return body
+		}
+		out = patched
+	}
+	if enabled, ok := taskcommon.PromptExtendEnabled(req.Metadata); ok {
+		patched, err := sjson.SetBytes(out, "metadata.enhance_prompt", enabledDisabled(enabled))
+		if err != nil {
+			return body
+		}
+		out = patched
+	}
 	return out
+}
+
+func enabledDisabled(enabled bool) string {
+	if enabled {
+		return "Enabled"
+	}
+	return "Disabled"
 }
 
 // billingContentRoles 只改计价副本里的角色。图片、视频不写 role 时按参考素材计数。

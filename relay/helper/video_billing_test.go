@@ -21,6 +21,18 @@ func TestPatchVideoBillingBodyRatioWithoutResolutionDropsSize(t *testing.T) {
 	require.Equal(t, "Enabled", gjson.GetBytes(patched, "metadata.audio_generation").String())
 }
 
+func TestPatchVideoBillingBodyMirrorsUnifiedAudioAndPrompt(t *testing.T) {
+	body := []byte(`{"metadata":{"generate_audio":true,"prompt_extend":false}}`)
+	patched := PatchVideoBillingBody(body)
+	require.Equal(t, "Enabled", gjson.GetBytes(patched, "metadata.audio_generation").String())
+	require.Equal(t, "Disabled", gjson.GetBytes(patched, "metadata.enhance_prompt").String())
+	require.True(t, gjson.GetBytes(patched, "metadata.generate_audio").Bool())
+
+	preferred := PatchVideoBillingBody([]byte(`{"metadata":{"generate_audio":false,"audio_generation":"Enabled","prompt_extend":true,"enhance_prompt":"Disabled"}}`))
+	require.Equal(t, "Disabled", gjson.GetBytes(preferred, "metadata.audio_generation").String())
+	require.Equal(t, "Enabled", gjson.GetBytes(preferred, "metadata.enhance_prompt").String())
+}
+
 func TestPatchVideoBillingBodyKeepsResolutionSize(t *testing.T) {
 	body := []byte(`{"size":"720P","metadata":{"resolution":"1080P"}}`)
 	patched := PatchVideoBillingBody(body)

@@ -6,9 +6,12 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/relay/channel"
 	"github.com/QuantumNous/new-api/relay/channel/task/doubao"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/service"
 
 	"github.com/gin-gonic/gin"
@@ -18,18 +21,22 @@ import (
 // 状态词 queued / running / succeeded 火山适配器已经识别。
 const taskPath = "/v3/video/tasks"
 
-// ModelList 是欢畅上游的模型 ID，没有火山的时间尾缀。
+// ModelList 是欢畅上游的模型 ID。Seedance 没有火山的时间尾缀。
+// 万相 3.0 与 Seedance 共用这个渠道，报文在适配器里按模型分开。
 var ModelList = []string{
 	"doubao-seedance-2.0",
 	"doubao-seedance-2.0-fast",
 	"doubao-seedance-2.0-mini",
 	"doubao-seedance-2.5",
 	"doubao-seedance-2.5-flash",
+	"wan3.0-video",
+	"wan3.0-video-prime",
 }
 
 type TaskAdaptor struct {
 	doubao.TaskAdaptor
-	baseURL string
+	baseURL  string
+	wanModel string
 }
 
 func (a *TaskAdaptor) Init(info *relaycommon.RelayInfo) {
@@ -39,8 +46,60 @@ func (a *TaskAdaptor) Init(info *relaycommon.RelayInfo) {
 	}
 }
 
-func (a *TaskAdaptor) BuildRequestURL(_ *relaycommon.RelayInfo) (string, error) {
+func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycommon.RelayInfo) *dto.TaskError {
+	if c.GetInt("relay_mode") == relayconstant.RelayMode3DTaskSubmit {
+		return a.TaskAdaptor.ValidateRequestAndSetAction(c, info)
+	}
+	var req relaycommon.TaskSubmitReq
+	if err := common.UnmarshalBodyReusable(c, &req); err != nil {
+		return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
+	}
+	if !isWan30(req.Model) && !isWan30(c.GetString("original_model")) && wanUpstreamModel(info) == "" {
+		return a.TaskAdaptor.ValidateRequestAndSetAction(c, info)
+	}
+	if strings.TrimSpace(req.Model) == "" {
+		req.Model = c.GetString("original_model")
+	}
+	return a.validateWan(c, info, req)
+}
+
+func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, error) {
+	if a.wanModel != "" || wanUpstreamModel(info) != "" {
+		return a.baseURL + wanTaskPath, nil
+	}
 	return a.baseURL + taskPath, nil
+}
+
+func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayInfo) (io.Reader, error) {
+	req, err := relaycommon.GetTaskRequest(c)
+	if err != nil {
+		return nil, err
+	}
+	if isWan30(wanModelOf(info, req)) {
+		return a.buildWanBody(c, info, req)
+	}
+	return a.TaskAdaptor.BuildRequestBody(c, info)
+}
+
+func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (string, []byte, *dto.TaskError) {
+	if a.wanModel != "" {
+		return a.doWanResponse(c, resp, info)
+	}
+	return a.TaskAdaptor.DoResponse(c, resp, info)
+}
+
+func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInfo) map[string]float64 {
+	if wanUpstreamModel(info) != "" {
+		return nil
+	}
+	return a.TaskAdaptor.EstimateBilling(c, info)
+}
+
+func (a *TaskAdaptor) ParseTaskResult(body []byte) (*relaycommon.TaskInfo, error) {
+	if info, ok, err := parseWanQuery(body); ok {
+		return info, err
+	}
+	return a.TaskAdaptor.ParseTaskResult(body)
 }
 
 // DoRequest 必须由外层实现。嵌入的火山 DoRequest 会把接收者收成火山适配器，
@@ -55,7 +114,11 @@ func (a *TaskAdaptor) FetchTask(baseUrl, key string, body map[string]any, proxy 
 		return nil, fmt.Errorf("invalid task_id")
 	}
 
-	uri := fmt.Sprintf("%s%s/%s", strings.TrimRight(baseUrl, "/"), taskPath, taskID)
+	path := taskPath
+	if upstream := strings.TrimSpace(stringField(body, "req_key")); isWan30(upstream) || (upstream == "" && isWan30(stringField(body, "model"))) {
+		path = wanTaskPath
+	}
+	uri := fmt.Sprintf("%s%s/%s", strings.TrimRight(baseUrl, "/"), path, taskID)
 	req, err := http.NewRequest(http.MethodGet, uri, nil)
 	if err != nil {
 		return nil, err
@@ -69,6 +132,11 @@ func (a *TaskAdaptor) FetchTask(baseUrl, key string, body map[string]any, proxy 
 		return nil, fmt.Errorf("new proxy http client failed: %w", err)
 	}
 	return client.Do(req)
+}
+
+func stringField(body map[string]any, key string) string {
+	value, _ := body[key].(string)
+	return strings.TrimSpace(value)
 }
 
 func (a *TaskAdaptor) GetModelList() []string {
