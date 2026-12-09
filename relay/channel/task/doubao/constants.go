@@ -16,6 +16,7 @@ var ModelList = []string{
 	"doubao-seedance-2-0-fast-260128",
 	"doubao-seedance-2-0-mini-260615",
 	"doubao-seedance-2-5-260628",
+	"doubao-seedance-2-5-flash-261115",
 	// BytePlus (international) equivalents
 	"dreamina-seedance-2-0-260128",
 	"dreamina-seedance-2-0-fast-260128",
@@ -44,6 +45,7 @@ var videoInputRatioMap = map[string]float64{
 	"doubao-seedance-2-0-fast-260128":   22.0 / 37.0, // ~0.5946
 	"doubao-seedance-2-0-mini-260615":   14.0 / 23.0, // ~0.6087
 	"doubao-seedance-2-5-260628":        42.0 / 70.0, // 0.6；480P/720P 同价，含视频/不含视频
+	"doubao-seedance-2-5-flash-261115":  28.0 / 46.0, // ~0.6087；仅 480P/720P，无 1080P/4K
 	"dreamina-seedance-2-0-260128":      28.0 / 46.0, // ~0.6087 (BytePlus)
 	"dreamina-seedance-2-0-fast-260128": 22.0 / 37.0, // ~0.5946 (BytePlus)
 }
@@ -55,7 +57,7 @@ func GetVideoInputRatio(modelName string) (float64, bool) {
 
 // resolutionRatioMap 分辨率调价比率（各分辨率单价 / 480p基准单价）。
 // 管理员应将 ModelRatio 设置为 480p/720p 的基础费率，系统在检测到其他分辨率时自动乘以此比率。
-// 1080P 为溢价（>1），4K 为折扣（<1）。fast/mini 模型仅支持 480P/720P，无需配置。
+// 1080P 为溢价（>1），4K 为折扣（<1）。fast、mini、2.5-flash 仅支持 480P/720P，无需配置。
 var resolutionRatioMap = map[string]float64{
 	"doubao-seedance-2-0-260128:1080p":   31.0 / 28.0, // ≈1.10714，1080P溢价（含视频1080P/含视频480P）
 	"doubao-seedance-2-0-260128:4K":      26.0 / 46.0, // ≈0.5652，4K折扣（不含视频4K/不含视频480P）
@@ -150,8 +152,10 @@ type PriceDisplayTier struct {
 
 // 广场短名 → 计费系数表中的正式模型 ID（仅影响展示分档；结算仍要求请求使用正式 ID）
 var priceDisplayModelAliases = map[string]string{
-	"doubao-seedance-2.5": "doubao-seedance-2-5-260628",
-	"doubao-seedance-2-5": "doubao-seedance-2-5-260628",
+	"doubao-seedance-2.5":       "doubao-seedance-2-5-260628",
+	"doubao-seedance-2-5":       "doubao-seedance-2-5-260628",
+	"doubao-seedance-2.5-flash": "doubao-seedance-2-5-flash-261115",
+	"doubao-seedance-2-5-flash": "doubao-seedance-2-5-flash-261115",
 	"doubao-seedance-2.0": "doubao-seedance-2-0-260128",
 	"doubao-seedance-2-0": "doubao-seedance-2-0-260128",
 }

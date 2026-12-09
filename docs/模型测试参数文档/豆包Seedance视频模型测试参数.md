@@ -14,6 +14,7 @@
 | 模型 | 后台输入价（$/1M） | 不含视频基准 |
 | --- | ---: | --- |
 | `doubao-seedance-2-5-260628` | 10.0685 | ¥73.50 |
+| `doubao-seedance-2-5-flash-261115` | 6.6164 | ¥48.30 |
 | `doubao-seedance-2-0-260128`、`dreamina-seedance-2-0-260128` | 6.6164 | ¥48.30 |
 | `doubao-seedance-2-0-fast-260128`、`dreamina-seedance-2-0-fast-260128` | 5.3219 | ¥38.85 |
 | `doubao-seedance-2-0-mini-260615` | 3.3082 | ¥24.15 |
@@ -229,7 +230,50 @@ curl -X POST "$BASE_URL/v1/video/generations" \
   }'
 ```
 
-## 11. Seedance 1.5 Pro 有声
+## 11. Seedance 2.5 Flash 文生 720p
+
+无视频输入，且没有 1080P 系数。有效单价 **¥48.30**。不要传 `1080p` 或 `4k`。
+
+```bash
+curl -X POST "$BASE_URL/v1/video/generations" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "doubao-seedance-2-5-flash-261115",
+    "prompt": "清晨海岸公路，镜头缓慢推进",
+    "duration": 5,
+    "resolution": "720p",
+    "ratio": "16:9",
+    "metadata": { "generate_audio": true, "watermark": false }
+  }'
+```
+
+## 12. Seedance 2.5 Flash 参考视频 720p
+
+`video_input ≈ 0.6087`。有效单价 **¥29.40**（48.30 × 28/46）。
+
+```bash
+curl -X POST "$BASE_URL/v1/video/generations" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "doubao-seedance-2-5-flash-261115",
+    "prompt": "保持参考视频的运镜，色调偏暖",
+    "duration": 5,
+    "resolution": "720p",
+    "ratio": "adaptive",
+    "metadata": {
+      "generate_audio": true,
+      "content": [{
+        "type": "video_url",
+        "role": "reference_video",
+        "video_url": { "url": "{{REF_VIDEO_URL}}" }
+      }]
+    }
+  }'
+```
+
+## 13. Seedance 1.5 Pro 有声
 
 不传 `generate_audio` 按有声，不打折。有效单价 **¥16.00**。分辨率不参与 1.5 调价。
 
@@ -246,7 +290,7 @@ curl -X POST "$BASE_URL/v1/video/generations" \
   }'
 ```
 
-## 12. Seedance 1.5 Pro 无声
+## 14. Seedance 1.5 Pro 无声
 
 `generate_audio: false` → `silent_video = 0.5`。有效单价 **¥8.00**。
 
