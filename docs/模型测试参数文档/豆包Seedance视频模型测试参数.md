@@ -7,7 +7,7 @@
 旧文件 `豆包Seedance2.5模型测试参数.md` 仍是 `size`，不要用。
 
 风景图：`https://seekingliren.oss-cn-hangzhou.aliyuncs.com/admin/uploads/1785809693246-v8bmrsse.jpeg`  
-参考视频：跑之前把 `{{REF_VIDEO_URL}}` 换成可访问、尽量不含脸的 mp4。含脸必须用 `asset://{asset_id}`。
+参考视频：跑之前把 `{{REF_VIDEO_URL}}` 换成公网可访问的 mp4。不要传 `asset://`，Seedance 已不支持火山人像素材 ID。
 
 后台基准价见 `价格配置说明.md` 第九节。下面的「有效单价」是经销后的人民币 / 1M tokens。
 

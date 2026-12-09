@@ -37,6 +37,7 @@ import (
 	taskdoubao "github.com/QuantumNous/new-api/relay/channel/task/doubao"
 	taskGemini "github.com/QuantumNous/new-api/relay/channel/task/gemini"
 	"github.com/QuantumNous/new-api/relay/channel/task/hailuo"
+	taskhuanchang "github.com/QuantumNous/new-api/relay/channel/task/huanchang"
 	taskjimeng "github.com/QuantumNous/new-api/relay/channel/task/jimeng"
 	joyagent "github.com/QuantumNous/new-api/relay/channel/task/joyagent"
 	"github.com/QuantumNous/new-api/relay/channel/task/kling"
@@ -176,6 +177,8 @@ func GetTaskAdaptor(platform constant.TaskPlatform) channel.TaskAdaptor {
 			return &taskdoubao.TaskAdaptor{}
 		case constant.ChannelTypeZhongJiVideo:
 			return &taskzhongji.TaskAdaptor{}
+		case constant.ChannelTypeHuanchangVideo:
+			return &taskhuanchang.TaskAdaptor{}
 		case constant.ChannelTypeSora, constant.ChannelTypeOpenAI:
 			return &tasksora.TaskAdaptor{}
 		case constant.ChannelTypeGemini:

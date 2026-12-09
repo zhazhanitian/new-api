@@ -24,7 +24,6 @@ import (
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/service"
 	portraitSvc "github.com/QuantumNous/new-api/service/portrait"
-	"github.com/QuantumNous/new-api/setting/portrait_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
@@ -139,31 +138,27 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	if taskErr = relaycommon.ValidateBasicTaskRequest(c, info, constant.TaskActionGenerate); taskErr != nil {
 		return taskErr
 	}
-	// 人像素材：请求里的 asset:// 必须在当前选中渠道就绪。放在预扣费之前，失败按 400 返回。
+	// 火山人像素材 ID 即将下线。请求里出现 asset:// 时直接拒绝，不再按渠道改写。
 	if req, err := relaycommon.GetTaskRequest(c); err == nil {
 		for _, item := range taskcommon.NormalizeVideoContent(req) {
-			if _, err := portraitSvc.RewriteAssetURL(info.UserId, portrait_setting.AliasForChannelType(info.ChannelType), item.URL); err != nil {
-				return service.TaskErrorWrapperLocal(err, "portrait_asset_unavailable", http.StatusBadRequest)
+			if err := portraitSvc.RejectPortraitAssetURL(item.URL); err != nil {
+				return service.TaskErrorWrapperLocal(err, "portrait_asset_unsupported", http.StatusBadRequest)
 			}
 		}
 	}
 	return nil
 }
 
-// rewritePortraitAssets 把 content 里的 asset://逻辑ID 改写成当前渠道账号的上游 ID。
-// 素材必须属于该用户，且当前渠道的绑定为 Active，否则报错，不透传给上游。
-func rewritePortraitAssets(userId, channelType int, content []ContentItem) error {
-	alias := portrait_setting.AliasForChannelType(channelType)
+// rejectPortraitAssets 拒绝 content 里的 asset://。公网地址保持不变。
+func rejectPortraitAssets(content []ContentItem) error {
 	for i := range content {
 		for _, media := range []*MediaURL{content[i].ImageURL, content[i].VideoURL, content[i].AudioURL} {
 			if media == nil {
 				continue
 			}
-			rewritten, err := portraitSvc.RewriteAssetURL(userId, alias, media.URL)
-			if err != nil {
+			if err := portraitSvc.RejectPortraitAssetURL(media.URL); err != nil {
 				return err
 			}
-			media.URL = rewritten
 		}
 	}
 	return nil
@@ -282,7 +277,7 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 	if err != nil {
 		return nil, errors.Wrap(err, "convert request payload failed")
 	}
-	if err = rewritePortraitAssets(info.UserId, info.ChannelType, body.Content); err != nil {
+	if err = rejectPortraitAssets(body.Content); err != nil {
 		return nil, err
 	}
 	if info.IsModelMapped {

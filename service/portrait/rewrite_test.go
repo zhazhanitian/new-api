@@ -69,6 +69,16 @@ func TestRewriteAssetURL(t *testing.T) {
 	}
 }
 
+func TestRejectPortraitAssetURL(t *testing.T) {
+	require.NoError(t, RejectPortraitAssetURL("https://example.com/a.png"))
+	require.NoError(t, RejectPortraitAssetURL(""))
+	err := RejectPortraitAssetURL("asset://volc-a")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Seedance 已不支持火山人像素材 ID")
+	assert.Contains(t, err.Error(), "asset://volc-a")
+	assert.Contains(t, err.Error(), "公网可访问的图片或视频地址")
+}
+
 func TestParseAssetURL(t *testing.T) {
 	id, ok := ParseAssetURL(" asset://abc ")
 	assert.True(t, ok)

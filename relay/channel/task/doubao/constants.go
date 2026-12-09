@@ -104,9 +104,12 @@ func GetSilentVideoRatio(modelName string) (float64, bool) {
 }
 
 // billingModelName 选择查计费系数表用的模型名。
-// 表的键是官方模型 ID。渠道把对外 ID 改名后，OriginModelName 查不到系数；
-// 此时若渠道模型映射已经把上游名指回官方 ID，就用上游名。
-// 官方 ID 本身在表里时直接返回，不看映射，避免改变现有火山渠道的结算。
+// 表的键是火山官方模型 ID。顺序是：
+//  1. 请求名本身在表里，直接用，不看映射，避免改变现有火山渠道的结算。
+//  2. 渠道映射把上游名指回官方 ID 时，用上游名。
+//  3. 请求名是欢畅这类无尾缀 ID 时，用别名表里的官方 ID 取含视频、分辨率系数。
+//
+// 后台基准价仍按请求里的模型名配置，这里只决定乘哪一套系数。
 func billingModelName(info *relaycommon.RelayInfo) string {
 	if info == nil {
 		return ""
@@ -121,7 +124,24 @@ func billingModelName(info *relaycommon.RelayInfo) string {
 			return upstream
 		}
 	}
+	if official := officialSeedanceModel(origin); official != "" && hasSeedanceBillingRatio(official) {
+		return official
+	}
 	return origin
+}
+
+func officialSeedanceModel(modelName string) string {
+	if modelName == "" {
+		return ""
+	}
+	if alias, ok := priceDisplayModelAliases[modelName]; ok {
+		return alias
+	}
+	normalized := strings.ReplaceAll(modelName, ".", "-")
+	if alias, ok := priceDisplayModelAliases[normalized]; ok {
+		return alias
+	}
+	return ""
 }
 
 func hasSeedanceBillingRatio(modelName string) bool {
@@ -150,14 +170,19 @@ type PriceDisplayTier struct {
 	Ratio float64 `json:"ratio"` // 乘以基准输入价得到该档展示价
 }
 
-// 广场短名 → 计费系数表中的正式模型 ID（仅影响展示分档；结算仍要求请求使用正式 ID）
+// 无尾缀模型名 → 计费系数表中的火山官方 ID。
+// 广场分档和含视频、分辨率系数都用这张表。后台基准价仍按请求里的模型名单独配置。
 var priceDisplayModelAliases = map[string]string{
 	"doubao-seedance-2.5":       "doubao-seedance-2-5-260628",
 	"doubao-seedance-2-5":       "doubao-seedance-2-5-260628",
 	"doubao-seedance-2.5-flash": "doubao-seedance-2-5-flash-261115",
 	"doubao-seedance-2-5-flash": "doubao-seedance-2-5-flash-261115",
-	"doubao-seedance-2.0": "doubao-seedance-2-0-260128",
-	"doubao-seedance-2-0": "doubao-seedance-2-0-260128",
+	"doubao-seedance-2.0":       "doubao-seedance-2-0-260128",
+	"doubao-seedance-2-0":       "doubao-seedance-2-0-260128",
+	"doubao-seedance-2.0-fast":  "doubao-seedance-2-0-fast-260128",
+	"doubao-seedance-2-0-fast":  "doubao-seedance-2-0-fast-260128",
+	"doubao-seedance-2.0-mini":  "doubao-seedance-2-0-mini-260615",
+	"doubao-seedance-2-0-mini":  "doubao-seedance-2-0-mini-260615",
 }
 
 func resolvePriceDisplayModelName(modelName string) string {

@@ -904,6 +904,13 @@ const EditChannelModal = (props) => {
             base_url: 'https://ark.cn-beijing.volces.com',
           }));
           break;
+        case 64:
+          localModels = getChannelModels(value);
+          setInputs((prevInputs) => ({
+            ...prevInputs,
+            base_url: 'https://api-aigc.fzyinghe.com',
+          }));
+          break;
         default:
           localModels = getChannelModels(value);
           break;
