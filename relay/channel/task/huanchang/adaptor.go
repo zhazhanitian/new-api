@@ -34,6 +34,9 @@ var ModelList = []string{
 	"happywan",
 	"happywan-prime",
 	"hailuo-video-h3",
+	"kling-video-3.0",
+	"kling-video-3.0-omni",
+	"kling-video-3.0-turbo",
 }
 
 type TaskAdaptor struct {
@@ -41,6 +44,8 @@ type TaskAdaptor struct {
 	baseURL      string
 	wanModel     string
 	minimaxModel string
+	klingModel   string
+	klingImage   bool
 }
 
 func (a *TaskAdaptor) Init(info *relaycommon.RelayInfo) {
@@ -60,11 +65,15 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	}
 	originalModel := c.GetString("original_model")
 	if !isDashScopeVideo(req.Model) && !isDashScopeVideo(originalModel) && wanUpstreamModel(info) == "" &&
-		!isMiniMaxH3(req.Model) && !isMiniMaxH3(originalModel) && miniMaxUpstreamModel(info) == "" {
+		!isMiniMaxH3(req.Model) && !isMiniMaxH3(originalModel) && miniMaxUpstreamModel(info) == "" &&
+		!isKlingV3(req.Model) && !isKlingV3(originalModel) && klingUpstreamModel(info) == "" {
 		return a.TaskAdaptor.ValidateRequestAndSetAction(c, info)
 	}
 	if strings.TrimSpace(req.Model) == "" {
 		req.Model = originalModel
+	}
+	if isKlingV3(req.Model) || isKlingV3(originalModel) || klingUpstreamModel(info) != "" {
+		return a.validateKling(c, info, req)
 	}
 	if isMiniMaxH3(req.Model) || isMiniMaxH3(originalModel) || miniMaxUpstreamModel(info) != "" {
 		return a.validateMiniMax(c, info, req)
@@ -76,6 +85,13 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 }
 
 func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, error) {
+	if a.klingModel != "" {
+		path := klingTextPath
+		if a.klingImage {
+			path = klingImagePath
+		}
+		return a.baseURL + path, nil
+	}
 	if a.wanModel != "" || a.minimaxModel != "" || dashScopeUpstreamModel(info) != "" || miniMaxUpstreamModel(info) != "" {
 		return a.baseURL + wanTaskPath, nil
 	}
@@ -86,6 +102,9 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 	req, err := relaycommon.GetTaskRequest(c)
 	if err != nil {
 		return nil, err
+	}
+	if isKlingV3(req.Model) || klingUpstreamModel(info) != "" {
+		return a.buildKlingBody(c, info, req)
 	}
 	if isMiniMaxH3(req.Model) || miniMaxUpstreamModel(info) != "" {
 		return a.buildMiniMaxBody(c, info, req)
@@ -101,6 +120,9 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 }
 
 func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (string, []byte, *dto.TaskError) {
+	if a.klingModel != "" {
+		return a.doKlingResponse(c, resp, info)
+	}
 	if a.minimaxModel != "" {
 		return a.doMiniMaxResponse(c, resp, info)
 	}
@@ -111,7 +133,7 @@ func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *rela
 }
 
 func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInfo) map[string]float64 {
-	if dashScopeUpstreamModel(info) != "" || miniMaxUpstreamModel(info) != "" {
+	if dashScopeUpstreamModel(info) != "" || miniMaxUpstreamModel(info) != "" || klingUpstreamModel(info) != "" {
 		return nil
 	}
 	return a.TaskAdaptor.EstimateBilling(c, info)
@@ -119,6 +141,9 @@ func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInf
 
 func (a *TaskAdaptor) ParseTaskResult(body []byte) (*relaycommon.TaskInfo, error) {
 	if info, ok, err := parseWanQuery(body); ok {
+		return info, err
+	}
+	if info, ok, err := parseKlingQuery(body); ok {
 		return info, err
 	}
 	if info, ok, err := parseMiniMaxQuery(body); ok {
@@ -142,7 +167,10 @@ func (a *TaskAdaptor) FetchTask(baseUrl, key string, body map[string]any, proxy 
 	path := taskPath
 	upstream := strings.TrimSpace(stringField(body, "req_key"))
 	modelName := stringField(body, "model")
-	if isDashScopeVideo(upstream) || isMiniMaxH3(upstream) || (upstream == "" && (isDashScopeVideo(modelName) || isMiniMaxH3(modelName))) {
+	switch {
+	case isKlingV3(upstream) || (upstream == "" && isKlingV3(modelName)):
+		path = klingQueryPath
+	case isDashScopeVideo(upstream) || isMiniMaxH3(upstream) || (upstream == "" && (isDashScopeVideo(modelName) || isMiniMaxH3(modelName))):
 		path = wanTaskPath
 	}
 	uri := fmt.Sprintf("%s%s/%s", strings.TrimRight(baseUrl, "/"), path, taskID)
