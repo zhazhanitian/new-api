@@ -145,6 +145,15 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 				return service.TaskErrorWrapperLocal(err, "portrait_asset_unsupported", http.StatusBadRequest)
 			}
 		}
+		if strings.Contains(strings.ToLower(req.Model), "seedream") {
+			var extra json.RawMessage
+			if len(req.Metadata) > 0 {
+				extra, _ = json.Marshal(req.Metadata)
+			}
+			if err := volcengine.ValidateSeedreamImage(req.Model, req.Size, req.Resolution, req.Ratio, req.OutputFormat, len(req.Images), req.N, extra); err != nil {
+				return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
+			}
+		}
 	}
 	return nil
 }
@@ -679,7 +688,10 @@ func (a *TaskAdaptor) ExecuteBackgroundTask(info *relaycommon.RelayInfo) (result
 	// 将 TaskSubmitReq 还原为 dto.ImageRequest，再走与同步接口相同的转换逻辑
 	imgReq := taskReqToImageReq(req, info)
 	// 调用与 /v1/images/generations 同步接口完全相同的转换函数，确保请求格式一致
-	upstream := volcengine.ConvertToImageGenRequest(imgReq)
+	upstream, err := volcengine.ConvertToImageGenRequest(imgReq)
+	if err != nil {
+		return "", nil, err
+	}
 
 	data, err := common.Marshal(upstream)
 	if err != nil {

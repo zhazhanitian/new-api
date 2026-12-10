@@ -982,11 +982,25 @@ func extractImagesFromTaskData(taskData json.RawMessage) []dto.ImageItem {
 	}
 	items := make([]dto.ImageItem, 0, len(imgResp.Data))
 	for _, d := range imgResp.Data {
-		if d.Url != "" {
-			items = append(items, dto.ImageItem{URL: d.Url})
-		} else if d.B64Json != "" {
-			items = append(items, dto.ImageItem{B64Json: d.B64Json})
+		if d.Url == "" && d.B64Json == "" {
+			continue
 		}
+		item := dto.ImageItem{
+			Size:            d.Size,
+			OutputFormat:    d.OutputFormat,
+			Background:      d.Background,
+			ZIndex:          d.ZIndex,
+			Name:            d.Name,
+			Description:     d.Description,
+			BoundingBox:     d.BoundingBox,
+			TextRecognition: d.TextRecognition,
+		}
+		if d.Url != "" {
+			item.URL = d.Url
+		} else {
+			item.B64Json = d.B64Json
+		}
+		items = append(items, item)
 	}
 	return items
 }

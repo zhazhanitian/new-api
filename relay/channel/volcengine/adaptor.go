@@ -125,6 +125,11 @@ type ImageGenRequest struct {
 	// 组图生成参数：n == 1 时不填（单图），n > 1 时由 adaptor 自动填充
 	SequentialImageGeneration        string                  `json:"sequential_image_generation,omitempty"`
 	SequentialImageGenerationOptions *ImageGenSequentialOpts `json:"sequential_image_generation_options,omitempty"`
+	// 以下字段由 extra_fields 的扁平参数组装，不接受调用方直接写嵌套对象。
+	Background                *string                        `json:"background,omitempty"`
+	LayerDecomposition        *bool                          `json:"layer_decomposition,omitempty"`
+	OptimizePromptOptions     *ImageGenOptimizePromptOptions `json:"optimize_prompt_options,omitempty"`
+	LayerDecompositionOptions *ImageGenLayerOptions         `json:"layer_decomposition_options,omitempty"`
 }
 
 // ImageGenSequentialOpts 组图生成选项（导出供复用）。
@@ -132,11 +137,22 @@ type ImageGenSequentialOpts struct {
 	MaxImages uint `json:"max_images"`
 }
 
+// ImageGenOptimizePromptOptions 是火山的提示词优化配置。
+type ImageGenOptimizePromptOptions struct {
+	Mode string `json:"mode,omitempty"`
+}
+
+// ImageGenLayerOptions 是火山的图层拆分配置，仅 Seedream 5.5 使用。
+type ImageGenLayerOptions struct {
+	MaxImages       *int  `json:"max_images,omitempty"`
+	TextRecognition *bool `json:"text_recognition,omitempty"`
+}
+
 // ConvertToImageGenRequest 将标准 dto.ImageRequest 转换为火山引擎图像生成请求格式。
 // 同步接口（/v1/images/generations）和后台异步任务均调用此函数，保持请求结构一致。
 // 火山图片只有一个 size。调用方传宽x高时原样转发。
 // 没传 size 时，resolution 缺省按 2K，ratio 缺省按 1:1，再映射成宽x高。
-func ConvertToImageGenRequest(request dto.ImageRequest) ImageGenRequest {
+func ConvertToImageGenRequest(request dto.ImageRequest) (ImageGenRequest, error) {
 	r := ImageGenRequest{
 		Model:          request.Model,
 		Prompt:         request.Prompt,
@@ -154,7 +170,7 @@ func ConvertToImageGenRequest(request dto.ImageRequest) ImageGenRequest {
 
 	resolution := relaycommon.ExtraString(request.Extra, "resolution")
 	ratio := relaycommon.ExtraString(request.Extra, "ratio")
-	if r.Size == "" && seedreamPixelTable(request.Model) != nil {
+	if !seedreamLayerRequested(request.ExtraFields) && r.Size == "" && seedreamPixelTable(request.Model) != nil {
 		if resolution == "" {
 			resolution = "2K"
 		}
@@ -179,14 +195,30 @@ func ConvertToImageGenRequest(request dto.ImageRequest) ImageGenRequest {
 	}
 
 	// n > 1 时映射为组图生成参数；n == 1 或未传时保持单图模式，不传 sequential 参数
-	if request.N != nil && *request.N > 1 {
+	n := 0
+	if request.N != nil {
+		n = int(*request.N)
+	}
+	if n > 1 {
 		r.SequentialImageGeneration = "auto"
 		r.SequentialImageGenerationOptions = &ImageGenSequentialOpts{
 			MaxImages: *request.N,
 		}
 	}
+	if err := applySeedreamExtras(&r, seedreamInput{
+		Model:        request.Model,
+		Size:         request.Size,
+		Resolution:   resolution,
+		Ratio:        ratio,
+		OutputFormat: rawJSONString(request.OutputFormat),
+		ImageCount:   seedreamImageCount(request.Image),
+		N:            n,
+		Extra:        request.ExtraFields,
+	}); err != nil {
+		return ImageGenRequest{}, err
+	}
 
-	return r
+	return r, nil
 }
 
 // appendAspectRatio 把宽高比写进 prompt。火山图片接口没有 ratio 字段。
@@ -205,7 +237,11 @@ func appendAspectRatio(prompt, ratio string) string {
 func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.ImageRequest) (any, error) {
 	switch info.RelayMode {
 	case constant.RelayModeImagesGenerations:
-		return ConvertToImageGenRequest(request), nil
+		converted, err := ConvertToImageGenRequest(request)
+		if err != nil {
+			return nil, err
+		}
+		return converted, nil
 	// 根据官方文档,并没有发现豆包生图支持表单请求:https://www.volcengine.com/docs/82379/1824121
 	//case constant.RelayModeImagesEdits:
 	//

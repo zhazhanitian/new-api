@@ -15,6 +15,8 @@ func TestSeedreamPixelSize(t *testing.T) {
 		ratio      string
 		want       string
 	}{
+		{"doubao-seedream-5.5", "1K", "16:9", "1424x800"},
+		{"doubao-seedream-5-5-261028", "2K", "1:1", "2048x2048"},
 		{"doubao-seedream-5-0-pro-260628", "1K", "16:9", "1424x800"},
 		{"doubao-seedream-5.0-pro", "1.5K", "16:9", "2048x1152"},
 		{"doubao-seedream-5.0-flash", "2K", "4:3", "2368x1776"},
@@ -40,7 +42,10 @@ func TestConvertToImageGenRequestMapsResolutionAndRatio(t *testing.T) {
 	}
 	req.Extra["resolution"] = json.RawMessage(`"1K"`)
 	req.Extra["ratio"] = json.RawMessage(`"16:9"`)
-	got := ConvertToImageGenRequest(req)
+	got, err := ConvertToImageGenRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Size != "1424x800" {
 		t.Fatalf("size = %q", got.Size)
 	}
@@ -51,7 +56,10 @@ func TestConvertToImageGenRequestMapsResolutionAndRatio(t *testing.T) {
 
 func TestConvertToImageGenRequestKeepsExplicitSize(t *testing.T) {
 	req := dto.ImageRequest{Model: "doubao-seedream-5.0-lite", Prompt: "一只猫", Size: "2048x2048"}
-	got := ConvertToImageGenRequest(req)
+	got, err := ConvertToImageGenRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Size != "2048x2048" || got.Prompt != "一只猫" {
 		t.Fatalf("size=%q prompt=%q", got.Size, got.Prompt)
 	}
@@ -63,7 +71,10 @@ func TestConvertToImageGenRequestDefaultsRatioToSquare(t *testing.T) {
 		Prompt: "一只猫",
 		Extra:  map[string]json.RawMessage{"resolution": json.RawMessage(`"2K"`)},
 	}
-	got := ConvertToImageGenRequest(req)
+	got, err := ConvertToImageGenRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Size != "2048x2048" || strings.Contains(got.Prompt, "宽高比") {
 		t.Fatalf("size=%q prompt=%q", got.Size, got.Prompt)
 	}
@@ -71,7 +82,10 @@ func TestConvertToImageGenRequestDefaultsRatioToSquare(t *testing.T) {
 
 func TestConvertToImageGenRequestDefaultsResolutionAndRatio(t *testing.T) {
 	req := dto.ImageRequest{Model: "doubao-seedream-5.0-lite", Prompt: "一只猫"}
-	got := ConvertToImageGenRequest(req)
+	got, err := ConvertToImageGenRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Size != "2048x2048" || got.Prompt != "一只猫" {
 		t.Fatalf("size=%q prompt=%q", got.Size, got.Prompt)
 	}
@@ -83,7 +97,10 @@ func TestConvertToImageGenRequestDefaultsResolutionWhenOnlyRatio(t *testing.T) {
 		Prompt: "一只猫",
 		Extra:  map[string]json.RawMessage{"ratio": json.RawMessage(`"16:9"`)},
 	}
-	got := ConvertToImageGenRequest(req)
+	got, err := ConvertToImageGenRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.Size != "2848x1600" || strings.Contains(got.Prompt, "宽高比") {
 		t.Fatalf("size=%q prompt=%q", got.Size, got.Prompt)
 	}

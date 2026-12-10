@@ -66,7 +66,8 @@ func seedreamPixelSize(model, resolution, ratio string) (string, bool) {
 func seedreamPixelTable(model string) map[string]map[string]string {
 	name := strings.ToLower(strings.TrimSpace(model))
 	switch {
-	case strings.Contains(name, "5.0-pro"), strings.Contains(name, "5-0-pro"),
+	case strings.Contains(name, "seedream-5.5"), strings.Contains(name, "5-5-"),
+		strings.Contains(name, "5.0-pro"), strings.Contains(name, "5-0-pro"),
 		strings.Contains(name, "5.0-flash"), strings.Contains(name, "5-0-flash"):
 		return seedreamProPixels
 	case strings.Contains(name, "5.0-lite"), strings.Contains(name, "5-0-260128"), strings.Contains(name, "5-0-t2i-250804"):

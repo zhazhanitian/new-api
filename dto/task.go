@@ -74,10 +74,19 @@ type ImageTaskDto struct {
 	FinishTime int64          `json:"finish_time"`
 }
 
-// ImageItem 图片结果项，url 和 b64_json 互斥，有哪个填哪个
+// ImageItem 图片结果项，url 和 b64_json 互斥，有哪个填哪个。
+// 图层拆分时，底图 z_index 为 0，后续字段只在上游返回时出现。
 type ImageItem struct {
-	URL     string `json:"url,omitempty"`
-	B64Json string `json:"b64_json,omitempty"`
+	URL             string          `json:"url,omitempty"`
+	B64Json         string          `json:"b64_json,omitempty"`
+	Size            string          `json:"size,omitempty"`
+	OutputFormat    string          `json:"output_format,omitempty"`
+	Background      string          `json:"background,omitempty"`
+	ZIndex          *int            `json:"z_index,omitempty"`
+	Name            string          `json:"name,omitempty"`
+	Description     string          `json:"description,omitempty"`
+	BoundingBox     json.RawMessage `json:"bounding_box,omitempty"`
+	TextRecognition json.RawMessage `json:"text_recognition,omitempty"`
 }
 
 // ImageTaskUsage 标准化的 token 用量结构，兼容各渠道差异

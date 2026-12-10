@@ -27,6 +27,7 @@ var ModelList = []string{
 	"doubao-seedream-4-5-t2i-250505",
 	"doubao-seedream-4-5-251128",
 	"doubao-seedream-5-0-t2i-250804",
+	"doubao-seedream-5-5-261028",
 
 	// ── 3D generation (async) ─────────────────────────────────────────────
 	ModelSeed3D,  // doubao-seed3d-2-0-260328

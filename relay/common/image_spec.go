@@ -141,6 +141,21 @@ func imageSpecs() []imageSpec {
 		},
 		{
 			names: []string{
+				"doubao-seedream-5.5",
+				"doubao-seedream-5-5-261028",
+			},
+			allowSize:              true,
+			allowResolution:        true,
+			allowRatio:             true,
+			resolutions:            []string{"1K", "1.5K", "2K"},
+			ratios:                 seedreamRatios,
+			sizeExcludesResolution: true,
+			sizeExcludesRatio:      true,
+			maxN:                   1,
+			outputFormats:          []string{"png", "jpeg"},
+		},
+		{
+			names: []string{
 				"doubao-seedream-5.0-pro",
 				"doubao-seedream-5.0-flash",
 				"doubao-seedream-5-0-pro-260628",
@@ -153,6 +168,8 @@ func imageSpecs() []imageSpec {
 			ratios:                 seedreamRatios,
 			sizeExcludesResolution: true,
 			sizeExcludesRatio:      true,
+			maxN:                   1,
+			outputFormats:          []string{"png", "jpeg"},
 		},
 		{
 			names:                  []string{"doubao-seedream-5-0-260128", "doubao-seedream-5-0-t2i-250804", "doubao-seedream-5.0-lite"},
