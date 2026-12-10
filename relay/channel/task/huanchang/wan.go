@@ -34,20 +34,38 @@ func isWan30(modelName string) bool {
 	}
 }
 
+func isDashScopeVideo(modelName string) bool {
+	return isWan30(modelName) || isHappyWan(modelName)
+}
+
 func wanUpstreamModel(info *relaycommon.RelayInfo) string {
+	return dashScopeUpstreamModel(info)
+}
+
+func dashScopeUpstreamModel(info *relaycommon.RelayInfo) string {
 	if info == nil {
 		return ""
 	}
-	if info.IsModelMapped && isWan30(info.UpstreamModelName) {
+	if info.IsModelMapped && isDashScopeVideo(info.UpstreamModelName) {
 		return strings.TrimSpace(info.UpstreamModelName)
 	}
-	if isWan30(info.UpstreamModelName) {
+	if isDashScopeVideo(info.UpstreamModelName) {
 		return strings.TrimSpace(info.UpstreamModelName)
 	}
-	if isWan30(info.OriginModelName) {
+	if isDashScopeVideo(info.OriginModelName) {
 		return strings.TrimSpace(info.OriginModelName)
 	}
 	return ""
+}
+
+func dashScopeModelOf(info *relaycommon.RelayInfo, req relaycommon.TaskSubmitReq) string {
+	if modelName := dashScopeUpstreamModel(info); modelName != "" {
+		return modelName
+	}
+	if isDashScopeVideo(req.Model) {
+		return strings.TrimSpace(req.Model)
+	}
+	return strings.TrimSpace(req.Model)
 }
 
 type wanRequest struct {
@@ -100,7 +118,7 @@ func wanModelOf(info *relaycommon.RelayInfo, req relaycommon.TaskSubmitReq) stri
 }
 
 func buildWanRequest(req relaycommon.TaskSubmitReq, modelName string) (*wanRequest, error) {
-	media, err := wanMediaFromRequest(req)
+	media, err := wanMediaFromRequest(req, "万相 3.0")
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +192,7 @@ func wanMediaHas(media []wanMedia, types ...string) bool {
 	return false
 }
 
-func wanMediaFromRequest(req relaycommon.TaskSubmitReq) ([]wanMedia, error) {
+func wanMediaFromRequest(req relaycommon.TaskSubmitReq, label string) ([]wanMedia, error) {
 	items := taskcommon.NormalizeVideoContent(req)
 	media := make([]wanMedia, 0, len(items))
 	for _, item := range items {
@@ -182,17 +200,17 @@ func wanMediaFromRequest(req relaycommon.TaskSubmitReq) ([]wanMedia, error) {
 		if mediaType == "" || strings.TrimSpace(item.URL) == "" {
 			continue
 		}
-		if err := rejectAssetURL(item.URL); err != nil {
+		if err := rejectPortraitAsset(item.URL, label); err != nil {
 			return nil, err
 		}
 		media = append(media, wanMedia{Type: mediaType, URL: item.URL})
 	}
-	extra, err := metadataMedia(req.Metadata)
+	extra, err := metadataMedia(req.Metadata, label)
 	if err != nil {
 		return nil, err
 	}
 	for _, item := range extra {
-		if err := rejectAssetURL(item.URL); err != nil {
+		if err := rejectPortraitAsset(item.URL, label); err != nil {
 			return nil, err
 		}
 		media = append(media, item)
@@ -218,7 +236,7 @@ func wanMediaType(item taskcommon.VideoContentItem) string {
 	}
 }
 
-func metadataMedia(metadata map[string]interface{}) ([]wanMedia, error) {
+func metadataMedia(metadata map[string]interface{}, label string) ([]wanMedia, error) {
 	if metadata == nil {
 		return nil, nil
 	}
@@ -245,7 +263,7 @@ func metadataMedia(metadata map[string]interface{}) ([]wanMedia, error) {
 		case "file", "link", "first_frame", "last_frame", "reference_image", "reference_video", "reference_audio":
 			out = append(out, row)
 		default:
-			return nil, fmt.Errorf("万相 3.0 不认识的素材类型 %s", row.Type)
+			return nil, fmt.Errorf("%s 不认识的素材类型 %s", label, row.Type)
 		}
 	}
 	return out, nil
@@ -284,12 +302,12 @@ func validateWanMedia(media []wanMedia, metadata map[string]interface{}) error {
 	return nil
 }
 
-func rejectAssetURL(url string) error {
+func rejectPortraitAsset(url, label string) error {
 	assetID, ok := portraitSvc.ParseAssetURL(url)
 	if !ok {
 		return nil
 	}
-	return fmt.Errorf("万相 3.0 不支持素材 ID（asset://%s）。请改为传入公网可访问的地址", assetID)
+	return fmt.Errorf("%s 不支持素材 ID（asset://%s）。请改为传入公网可访问的地址", label, assetID)
 }
 
 func wanResolution(resolution string) string {

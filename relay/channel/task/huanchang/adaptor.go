@@ -31,12 +31,16 @@ var ModelList = []string{
 	"doubao-seedance-2.5-flash",
 	"wan3.0-video",
 	"wan3.0-video-prime",
+	"happywan",
+	"happywan-prime",
+	"hailuo-video-h3",
 }
 
 type TaskAdaptor struct {
 	doubao.TaskAdaptor
-	baseURL  string
-	wanModel string
+	baseURL      string
+	wanModel     string
+	minimaxModel string
 }
 
 func (a *TaskAdaptor) Init(info *relaycommon.RelayInfo) {
@@ -54,17 +58,25 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	if err := common.UnmarshalBodyReusable(c, &req); err != nil {
 		return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
 	}
-	if !isWan30(req.Model) && !isWan30(c.GetString("original_model")) && wanUpstreamModel(info) == "" {
+	originalModel := c.GetString("original_model")
+	if !isDashScopeVideo(req.Model) && !isDashScopeVideo(originalModel) && wanUpstreamModel(info) == "" &&
+		!isMiniMaxH3(req.Model) && !isMiniMaxH3(originalModel) && miniMaxUpstreamModel(info) == "" {
 		return a.TaskAdaptor.ValidateRequestAndSetAction(c, info)
 	}
 	if strings.TrimSpace(req.Model) == "" {
-		req.Model = c.GetString("original_model")
+		req.Model = originalModel
+	}
+	if isMiniMaxH3(req.Model) || isMiniMaxH3(originalModel) || miniMaxUpstreamModel(info) != "" {
+		return a.validateMiniMax(c, info, req)
+	}
+	if isHappyWan(req.Model) || isHappyWan(originalModel) || isHappyWan(wanUpstreamModel(info)) {
+		return a.validateHappyWan(c, info, req)
 	}
 	return a.validateWan(c, info, req)
 }
 
 func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, error) {
-	if a.wanModel != "" || wanUpstreamModel(info) != "" {
+	if a.wanModel != "" || a.minimaxModel != "" || dashScopeUpstreamModel(info) != "" || miniMaxUpstreamModel(info) != "" {
 		return a.baseURL + wanTaskPath, nil
 	}
 	return a.baseURL + taskPath, nil
@@ -75,13 +87,23 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 	if err != nil {
 		return nil, err
 	}
-	if isWan30(wanModelOf(info, req)) {
+	if isMiniMaxH3(req.Model) || miniMaxUpstreamModel(info) != "" {
+		return a.buildMiniMaxBody(c, info, req)
+	}
+	modelName := dashScopeModelOf(info, req)
+	if isHappyWan(modelName) {
+		return a.buildHappyWanBody(c, info, req)
+	}
+	if isWan30(modelName) {
 		return a.buildWanBody(c, info, req)
 	}
 	return a.TaskAdaptor.BuildRequestBody(c, info)
 }
 
 func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (string, []byte, *dto.TaskError) {
+	if a.minimaxModel != "" {
+		return a.doMiniMaxResponse(c, resp, info)
+	}
 	if a.wanModel != "" {
 		return a.doWanResponse(c, resp, info)
 	}
@@ -89,7 +111,7 @@ func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *rela
 }
 
 func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInfo) map[string]float64 {
-	if wanUpstreamModel(info) != "" {
+	if dashScopeUpstreamModel(info) != "" || miniMaxUpstreamModel(info) != "" {
 		return nil
 	}
 	return a.TaskAdaptor.EstimateBilling(c, info)
@@ -97,6 +119,9 @@ func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInf
 
 func (a *TaskAdaptor) ParseTaskResult(body []byte) (*relaycommon.TaskInfo, error) {
 	if info, ok, err := parseWanQuery(body); ok {
+		return info, err
+	}
+	if info, ok, err := parseMiniMaxQuery(body); ok {
 		return info, err
 	}
 	return a.TaskAdaptor.ParseTaskResult(body)
@@ -115,7 +140,9 @@ func (a *TaskAdaptor) FetchTask(baseUrl, key string, body map[string]any, proxy 
 	}
 
 	path := taskPath
-	if upstream := strings.TrimSpace(stringField(body, "req_key")); isWan30(upstream) || (upstream == "" && isWan30(stringField(body, "model"))) {
+	upstream := strings.TrimSpace(stringField(body, "req_key"))
+	modelName := stringField(body, "model")
+	if isDashScopeVideo(upstream) || isMiniMaxH3(upstream) || (upstream == "" && (isDashScopeVideo(modelName) || isMiniMaxH3(modelName))) {
 		path = wanTaskPath
 	}
 	uri := fmt.Sprintf("%s%s/%s", strings.TrimRight(baseUrl, "/"), path, taskID)
