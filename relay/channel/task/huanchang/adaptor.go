@@ -42,10 +42,11 @@ var ModelList = []string{
 type TaskAdaptor struct {
 	doubao.TaskAdaptor
 	baseURL      string
-	wanModel     string
-	minimaxModel string
-	klingModel   string
-	klingImage   bool
+	wanModel      string
+	minimaxModel  string
+	klingModel    string
+	klingImage    bool
+	gptImageModel string
 }
 
 func (a *TaskAdaptor) Init(info *relaycommon.RelayInfo) {
@@ -64,6 +65,9 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
 	}
 	originalModel := c.GetString("original_model")
+	if gptImageUpstreamID(req.Model) != "" || gptImageUpstreamID(originalModel) != "" || gptImageIDFromInfo(info) != "" {
+		return a.validateGptImage(c, info, req)
+	}
 	if !isDashScopeVideo(req.Model) && !isDashScopeVideo(originalModel) && wanUpstreamModel(info) == "" &&
 		!isMiniMaxH3(req.Model) && !isMiniMaxH3(originalModel) && miniMaxUpstreamModel(info) == "" &&
 		!isKlingV3(req.Model) && !isKlingV3(originalModel) && klingUpstreamModel(info) == "" {
@@ -85,6 +89,9 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 }
 
 func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, error) {
+	if a.gptImageModel != "" || gptImageIDFromInfo(info) != "" {
+		return a.baseURL + gptImageTaskPath, nil
+	}
 	if a.klingModel != "" {
 		path := klingTextPath
 		if a.klingImage {
@@ -102,6 +109,9 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 	req, err := relaycommon.GetTaskRequest(c)
 	if err != nil {
 		return nil, err
+	}
+	if gptImageUpstreamID(req.Model) != "" || gptImageIDFromInfo(info) != "" {
+		return a.buildGptImageBody(c, info, req)
 	}
 	if isKlingV3(req.Model) || klingUpstreamModel(info) != "" {
 		return a.buildKlingBody(c, info, req)
@@ -137,6 +147,9 @@ func (a *TaskAdaptor) buildSeedanceBody(c *gin.Context, info *relaycommon.RelayI
 }
 
 func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycommon.RelayInfo) (string, []byte, *dto.TaskError) {
+	if a.gptImageModel != "" {
+		return a.doGptImageResponse(c, resp, info)
+	}
 	if a.klingModel != "" {
 		return a.doKlingResponse(c, resp, info)
 	}
@@ -150,6 +163,9 @@ func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *rela
 }
 
 func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInfo) map[string]float64 {
+	if gptImageIDFromInfo(info) != "" {
+		return nil
+	}
 	if dashScopeUpstreamModel(info) != "" || miniMaxUpstreamModel(info) != "" || klingUpstreamModel(info) != "" {
 		return nil
 	}
@@ -157,6 +173,9 @@ func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInf
 }
 
 func (a *TaskAdaptor) ParseTaskResult(body []byte) (*relaycommon.TaskInfo, error) {
+	if info, ok, err := parseGptImageQuery(body); ok {
+		return info, err
+	}
 	if info, ok, err := parseWanQuery(body); ok {
 		return info, err
 	}
@@ -185,6 +204,8 @@ func (a *TaskAdaptor) FetchTask(baseUrl, key string, body map[string]any, proxy 
 	upstream := strings.TrimSpace(stringField(body, "req_key"))
 	modelName := stringField(body, "model")
 	switch {
+	case gptImageUpstreamID(upstream) != "" || (upstream == "" && gptImageUpstreamID(modelName) != ""):
+		path = gptImageTaskPath
 	case isKlingV3(upstream) || (upstream == "" && isKlingV3(modelName)):
 		path = klingQueryPath
 	case isDashScopeVideo(upstream) || isMiniMaxH3(upstream) || (upstream == "" && (isDashScopeVideo(modelName) || isMiniMaxH3(modelName))):
