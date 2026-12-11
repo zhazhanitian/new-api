@@ -366,6 +366,109 @@ func TestValidateExtras(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestGemini3ProBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}, TaskRelayInfo: &relaycommon.TaskRelayInfo{}}
+	images := make([]string, 15)
+	for i := range images {
+		images[i] = "https://example.com/ref.png"
+	}
+	req := relaycommon.TaskSubmitReq{
+		Model: "GG-3-pro-image", Prompt: "menu", Ratio: "16:9", Resolution: "2K", N: 3,
+		Images: images,
+		Metadata: map[string]interface{}{
+			"negative_prompt": "blur",
+			"seed":            float64(7),
+			"enhance_prompt":  "Enabled",
+		},
+	}
+	require.NoError(t, validateExtras(req))
+	c.Set("task_request", req)
+	info.ChannelMeta.UpstreamModelName = "gemini-3-pro-image-preview"
+	reader, err := (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw := readAll(t, reader)
+	require.Equal(t, "gemini-3-pro-image-preview", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "16:9", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "2K", gjson.GetBytes(raw, "resolution").String())
+	require.Equal(t, int64(1), gjson.GetBytes(raw, "n").Int())
+	require.Equal(t, int64(14), gjson.GetBytes(raw, "image_urls.#").Int())
+	require.False(t, gjson.GetBytes(raw, "negative_prompt").Exists())
+	require.False(t, gjson.GetBytes(raw, "seed").Exists())
+	require.False(t, gjson.GetBytes(raw, "enhance_prompt").Exists())
+
+	plain := relaycommon.TaskSubmitReq{Model: "gemini-3-pro-image", Prompt: "cat"}
+	require.NoError(t, validateExtras(plain))
+	c.Set("task_request", plain)
+	info.ChannelMeta.UpstreamModelName = "gemini-3-pro-image-preview"
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "1:1", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "1K", gjson.GetBytes(raw, "resolution").String())
+}
+
+func TestNanoBanana3Bodies(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}, TaskRelayInfo: &relaycommon.TaskRelayInfo{}}
+
+	c.Set("task_request", relaycommon.TaskSubmitReq{
+		Model: "GG-nano-banana-3", Prompt: "lake", Ratio: "16:9", Resolution: "2K", N: 2,
+		Metadata: map[string]interface{}{"thinking_level": "HIGH", "background": "auto"},
+	})
+	info.ChannelMeta.UpstreamModelName = "gemini-nano-banana-3"
+	reader, err := (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw := readAll(t, reader)
+	require.Equal(t, "gemini-nano-banana-3", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "16:9", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "2K", gjson.GetBytes(raw, "resolution").String())
+	require.Equal(t, "high", gjson.GetBytes(raw, "thinking_level").String())
+	require.False(t, gjson.GetBytes(raw, "task").Exists())
+
+	req := relaycommon.TaskSubmitReq{
+		Model: "gemini-nano-banana-3", Resolution: "4K",
+		Images:   []string{"https://example.com/a.png", "https://example.com/b.png"},
+		Metadata: map[string]interface{}{"task": "upscale"},
+	}
+	require.NoError(t, validateExtras(req))
+	c.Set("task_request", req)
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "upscale", gjson.GetBytes(raw, "task").String())
+	require.Equal(t, "4K", gjson.GetBytes(raw, "resolution").String())
+	require.Equal(t, int64(2), gjson.GetBytes(raw, "image_urls.#").Int())
+	require.False(t, gjson.GetBytes(raw, "thinking_level").Exists())
+
+	svg := relaycommon.TaskSubmitReq{Model: "gemini-nano-banana-3", Prompt: "fox", OutputFormat: "svg", Ratio: "1:1"}
+	require.NoError(t, validateExtras(svg))
+	c.Set("task_request", svg)
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "svg", gjson.GetBytes(raw, "task").String())
+	require.False(t, gjson.GetBytes(raw, "output_format").Exists())
+
+	require.Error(t, validateExtras(relaycommon.TaskSubmitReq{
+		Model: "GG-nano-banana-3", Prompt: "x", Resolution: "8K", N: 2,
+	}))
+	require.Error(t, validateExtras(relaycommon.TaskSubmitReq{
+		Model: "gemini-nano-banana-3", Prompt: "x",
+		Metadata: map[string]interface{}{"google_image_search": true},
+	}))
+	require.Error(t, validateExtras(relaycommon.TaskSubmitReq{
+		Model: "gemini-nano-banana-3", Prompt: "x", Images: []string{"https://example.com/a.png"},
+		Metadata: map[string]interface{}{"layer_decomposition": true, "background": "transparent"},
+	}))
+	require.Error(t, validateExtras(relaycommon.TaskSubmitReq{
+		Model: "gemini-nano-banana-3", Prompt: "x", N: 2, Images: []string{"https://example.com/a.png"},
+		Metadata: map[string]interface{}{"mask_url": "https://example.com/m.png"},
+	}))
+}
+
 func readAll(t *testing.T, reader io.Reader) []byte {
 	t.Helper()
 	raw, err := io.ReadAll(reader)

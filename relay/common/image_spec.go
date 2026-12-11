@@ -65,6 +65,7 @@ var (
 	qwenImage3Ratios = []string{"1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3"}
 	museRatios       = []string{"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"}
 	hyImageRatios    = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "auto"}
+	nanoBananaRatios = []string{"1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9", "auto"}
 )
 
 var (
@@ -104,6 +105,16 @@ func imageSpecs() []imageSpec {
 			allowRatio:      true,
 			resolutions:     []string{"720P", "1K", "2K", "4K"},
 			ratios:          gg31Ratios,
+		},
+		{
+			names:           []string{"gemini-nano-banana-3", "GG-nano-banana-3"},
+			allowResolution: true,
+			allowRatio:      true,
+			resolutions:     []string{"1K", "2K", "4K", "8K"},
+			ratios:          nanoBananaRatios,
+			maxN:            4,
+			outputFormats:   []string{"png", "jpeg", "svg"},
+			formatAliases:   map[string]string{"jpg": "jpeg"},
 		},
 		{
 			names:           []string{"kling-image-2.1", "kling-image-3.0"},

@@ -261,6 +261,24 @@ func TestNormalizeImageFields(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:  "nano banana 8k ratio",
+			model: "GG-nano-banana-3",
+			in:    ImageFields{Resolution: "8k", Ratio: "1:8", OutputFormat: "JPG", N: 1},
+			want:  ImageFields{Resolution: "8K", Ratio: "1:8", OutputFormat: "jpeg", N: 1},
+		},
+		{
+			name:    "nano banana rejects pixels",
+			model:   "gemini-nano-banana-3",
+			in:      ImageFields{Size: "1024x1024"},
+			wantErr: true,
+		},
+		{
+			name:    "nano banana n too large",
+			model:   "gemini-nano-banana-3",
+			in:      ImageFields{N: 5},
+			wantErr: true,
+		},
+		{
 			name:  "mai ratio and resolution",
 			model: "mai-image-2.6",
 			in:    ImageFields{Resolution: "2k", Ratio: "16:9"},
