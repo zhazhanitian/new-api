@@ -21,8 +21,8 @@ import (
 // 状态词 queued / running / succeeded 火山适配器已经识别。
 const taskPath = "/v3/video/tasks"
 
-// ModelList 是欢畅上游的模型 ID。Seedance 没有火山的时间尾缀。
-// 万相 3.0 与 Seedance 共用这个渠道，报文在适配器里按模型分开。
+// ModelList 是调用方和后台模型列表使用的 ID，不带 -hc。
+// 渠道里把原名映射成同名加 -hc，任务记录保留这个内部名；发给欢畅之前再去掉。
 var ModelList = []string{
 	"doubao-seedance-2.0",
 	"doubao-seedance-2.0-fast",
@@ -116,6 +116,23 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 	if isWan30(modelName) {
 		return a.buildWanBody(c, info, req)
 	}
+	return a.buildSeedanceBody(c, info, req)
+}
+
+// buildSeedanceBody 在火山报文发出前去掉 -hc。任务上的 UpstreamModelName 保持映射后的内部名。
+func (a *TaskAdaptor) buildSeedanceBody(c *gin.Context, info *relaycommon.RelayInfo, req relaycommon.TaskSubmitReq) (io.Reader, error) {
+	marked := seedanceModelWithoutHC(info, req.Model)
+	if info == nil || marked == "" {
+		return a.TaskAdaptor.BuildRequestBody(c, info)
+	}
+	savedUpstream := info.UpstreamModelName
+	savedMapped := info.IsModelMapped
+	info.UpstreamModelName = marked
+	info.IsModelMapped = true
+	defer func() {
+		info.UpstreamModelName = savedUpstream
+		info.IsModelMapped = savedMapped
+	}()
 	return a.TaskAdaptor.BuildRequestBody(c, info)
 }
 

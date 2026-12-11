@@ -29,7 +29,7 @@ const (
 // 对外名沿用腾讯渠道：kling-video-3.0 / 3.0-omni / 3.0-turbo。
 // 欢畅新版协议的模型名是 kling-video-v3 / v3-omni / v3-turbo。
 func klingUpstreamName(modelName string) (string, bool) {
-	switch strings.TrimSpace(modelName) {
+	switch strings.TrimSpace(withoutHC(modelName)) {
 	case "kling-video-3.0", "kling-video-v3":
 		return "kling-video-v3", true
 	case "kling-video-3.0-omni", "kling-video-v3-omni":

@@ -26,7 +26,7 @@ const wanTaskPath = "/video/generation/tasks"
 
 // 万相 3.0 走 DashScope 新版异步视频协议，和 Seedance 的 /v3/video/tasks 不是同一套报文。
 func isWan30(modelName string) bool {
-	switch strings.TrimSpace(modelName) {
+	switch strings.TrimSpace(withoutHC(modelName)) {
 	case "wan3.0-video", "wan3.0-video-prime":
 		return true
 	default:
@@ -46,14 +46,11 @@ func dashScopeUpstreamModel(info *relaycommon.RelayInfo) string {
 	if info == nil {
 		return ""
 	}
-	if info.IsModelMapped && isDashScopeVideo(info.UpstreamModelName) {
-		return strings.TrimSpace(info.UpstreamModelName)
-	}
-	if isDashScopeVideo(info.UpstreamModelName) {
-		return strings.TrimSpace(info.UpstreamModelName)
-	}
-	if isDashScopeVideo(info.OriginModelName) {
-		return strings.TrimSpace(info.OriginModelName)
+	for _, name := range []string{info.UpstreamModelName, info.OriginModelName} {
+		base := strings.TrimSpace(withoutHC(name))
+		if isDashScopeVideo(base) {
+			return base
+		}
 	}
 	return ""
 }
@@ -62,8 +59,9 @@ func dashScopeModelOf(info *relaycommon.RelayInfo, req relaycommon.TaskSubmitReq
 	if modelName := dashScopeUpstreamModel(info); modelName != "" {
 		return modelName
 	}
-	if isDashScopeVideo(req.Model) {
-		return strings.TrimSpace(req.Model)
+	base := strings.TrimSpace(withoutHC(req.Model))
+	if isDashScopeVideo(base) {
+		return base
 	}
 	return strings.TrimSpace(req.Model)
 }
@@ -111,8 +109,9 @@ func wanModelOf(info *relaycommon.RelayInfo, req relaycommon.TaskSubmitReq) stri
 	if modelName := wanUpstreamModel(info); modelName != "" {
 		return modelName
 	}
-	if isWan30(req.Model) {
-		return strings.TrimSpace(req.Model)
+	base := strings.TrimSpace(withoutHC(req.Model))
+	if isWan30(base) {
+		return base
 	}
 	return strings.TrimSpace(req.Model)
 }

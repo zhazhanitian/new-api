@@ -23,7 +23,7 @@ import (
 // 对外字段沿用现有视频接口：generate_audio、omni_reference_task_type、return_last_frame、output_format。
 // 邀测期上游不接受 prompt_extend 和 seed，请求里有这两个字段时直接丢掉。
 func isHappyWan(modelName string) bool {
-	switch strings.TrimSpace(modelName) {
+	switch strings.TrimSpace(withoutHC(modelName)) {
 	case "happywan", "happywan-prime":
 		return true
 	default:

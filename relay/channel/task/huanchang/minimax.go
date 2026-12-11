@@ -23,7 +23,7 @@ import (
 // hailuo-video-h3 就是 MiniMax-H3。对外沿用腾讯渠道已有的名字，欢畅上游只接受官方名 MiniMax-H3。
 // 路径与万相同为 /video/generation/tasks，报文是官方 content 数组。查询结果是官方 task 对象。
 func isMiniMaxH3(modelName string) bool {
-	switch strings.TrimSpace(modelName) {
+	switch strings.TrimSpace(withoutHC(modelName)) {
 	case "hailuo-video-h3", "MiniMax-H3":
 		return true
 	default:
