@@ -42,6 +42,9 @@ var ModelList = []string{
 	"GG-3-pro-image",
 	"gemini-3-pro-image",
 	"gemini-3-pro-image-preview",
+	"GG-3.1-flash-image",
+	"gemini-3.1-flash-image",
+	"gemini-3.1-flash-image-preview-official",
 }
 
 // TaskAdaptor 把四字段图片请求转成 APIMart 的异步生图任务。
@@ -230,6 +233,8 @@ func buildUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstream
 		return buildNanoBanana3UpstreamBody(modelName, req)
 	case isGemini3ProImage(modelName):
 		return buildGemini3ProUpstreamBody(modelName, req)
+	case isGemini31FlashImage(modelName):
+		return buildGemini31FlashUpstreamBody(modelName, req)
 	}
 	body := upstreamBody{
 		Model:        modelName,
@@ -654,6 +659,41 @@ func metaBool(meta map[string]interface{}, key string) (bool, bool, error) {
 	return value, true, nil
 }
 
+func isGemini31FlashImage(modelName string) bool {
+	switch strings.TrimSpace(modelName) {
+	case "GG-3.1-flash-image", "gemini-3.1-flash-image", "gemini-3.1-flash-image-preview-official":
+		return true
+	default:
+		return false
+	}
+}
+
+func buildGemini31FlashUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstreamBody {
+	resolution := strings.TrimSpace(req.Resolution)
+	switch strings.ToUpper(resolution) {
+	case "", "1K":
+		resolution = "1K"
+	case "720P":
+		resolution = "0.5K"
+	}
+	size := req.Ratio
+	if size == "" {
+		size = "1:1"
+	}
+	images := append([]string(nil), req.Images...)
+	if len(images) > 14 {
+		images = images[:14]
+	}
+	return upstreamBody{
+		Model:      modelName,
+		Prompt:     req.Prompt,
+		N:          1,
+		Size:       size,
+		Resolution: resolution,
+		ImageURLs:  images,
+	}
+}
+
 func isGemini3ProImage(modelName string) bool {
 	switch strings.TrimSpace(modelName) {
 	case "GG-3-pro-image", "gemini-3-pro-image", "gemini-3-pro-image-preview":
@@ -966,6 +1006,8 @@ func validateExtras(req relaycommon.TaskSubmitReq) error {
 	case isNanoBanana3(req.Model):
 		return validateNanoBanana3Extras(req)
 	case isGemini3ProImage(req.Model):
+		return nil
+	case isGemini31FlashImage(req.Model):
 		return nil
 	}
 	is26 := strings.Contains(req.Model, "image-2.6")

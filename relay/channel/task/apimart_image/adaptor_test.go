@@ -366,6 +366,55 @@ func TestValidateExtras(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestGemini31FlashBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}, TaskRelayInfo: &relaycommon.TaskRelayInfo{}}
+	images := make([]string, 15)
+	for i := range images {
+		images[i] = "https://example.com/ref.png"
+	}
+	req := relaycommon.TaskSubmitReq{
+		Model: "GG-3.1-flash-image", Prompt: "banner", Ratio: "8:1", Resolution: "720P", N: 3,
+		Images: images,
+		Metadata: map[string]interface{}{
+			"negative_prompt": "blur",
+			"seed":            float64(7),
+			"enhance_prompt":  "Enabled",
+		},
+	}
+	require.NoError(t, validateExtras(req))
+	c.Set("task_request", req)
+	info.ChannelMeta.UpstreamModelName = "gemini-3.1-flash-image-preview-official"
+	reader, err := (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw := readAll(t, reader)
+	require.Equal(t, "gemini-3.1-flash-image-preview-official", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "8:1", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "0.5K", gjson.GetBytes(raw, "resolution").String())
+	require.Equal(t, int64(1), gjson.GetBytes(raw, "n").Int())
+	require.Equal(t, int64(14), gjson.GetBytes(raw, "image_urls.#").Int())
+	require.False(t, gjson.GetBytes(raw, "negative_prompt").Exists())
+	require.False(t, gjson.GetBytes(raw, "google_search").Exists())
+
+	wide := relaycommon.TaskSubmitReq{Model: "gemini-3.1-flash-image", Prompt: "wide", Ratio: "8:1", Resolution: "4K"}
+	require.NoError(t, validateExtras(wide))
+	c.Set("task_request", wide)
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "8:1", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "4K", gjson.GetBytes(raw, "resolution").String())
+
+	plain := relaycommon.TaskSubmitReq{Model: "gemini-3.1-flash-image", Prompt: "cat"}
+	c.Set("task_request", plain)
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "1:1", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "1K", gjson.GetBytes(raw, "resolution").String())
+}
+
 func TestGemini3ProBody(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
