@@ -51,6 +51,105 @@ func TestBuildUpstreamBodyMapsFourFields(t *testing.T) {
 	require.False(t, gjson.GetBytes(raw, "resolution").Exists())
 }
 
+func TestBuildSeedream55UpstreamBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{
+		ChannelMeta:   &relaycommon.ChannelMeta{UpstreamModelName: "seedream-5-5"},
+		TaskRelayInfo: &relaycommon.TaskRelayInfo{},
+	}
+	c.Set("task_request", relaycommon.TaskSubmitReq{
+		Model:      "doubao-seedream-5.5",
+		Prompt:     "猫",
+		Resolution: "1.5K",
+		Ratio:      "16:9",
+		Images:     []string{"https://example.com/a.png"},
+	})
+	reader, err := (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw := readAll(t, reader)
+	require.Equal(t, "seedream-5-5", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "16:9", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "1.5K", gjson.GetBytes(raw, "resolution").String())
+	require.Equal(t, true, gjson.GetBytes(raw, "watermark").Bool())
+	require.Equal(t, "https://example.com/a.png", gjson.GetBytes(raw, "image_urls.0").String())
+
+	c.Set("task_request", relaycommon.TaskSubmitReq{
+		Model:  "doubao-seedream-5.5",
+		Prompt: "像素",
+		Size:   "3840x2160",
+	})
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "3840x2160", gjson.GetBytes(raw, "size").String())
+	require.False(t, gjson.GetBytes(raw, "resolution").Exists())
+
+	watermark := false
+	c.Set("task_request", relaycommon.TaskSubmitReq{
+		Model:     "doubao-seedream-5.5",
+		Prompt:    "图层",
+		Image:     "https://example.com/poster.png",
+		Images:    []string{"https://example.com/poster.png"},
+		Watermark: &watermark,
+		Metadata: map[string]interface{}{
+			"layer_decomposition":  true,
+			"layer_max_images":     float64(10),
+			"text_recognition":     true,
+			"optimize_prompt_mode": "standard",
+		},
+	})
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "auto", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, true, gjson.GetBytes(raw, "layer_decomposition").Bool())
+	require.Equal(t, int64(10), gjson.GetBytes(raw, "layer_decomposition_options.max_images").Int())
+	require.Equal(t, true, gjson.GetBytes(raw, "layer_decomposition_options.text_recognition").Bool())
+	require.Equal(t, "standard", gjson.GetBytes(raw, "optimize_prompt_options.mode").String())
+	require.Equal(t, false, gjson.GetBytes(raw, "watermark").Bool())
+	require.False(t, gjson.GetBytes(raw, "background").Exists())
+}
+
+func TestParseSeedream55LayerResult(t *testing.T) {
+	body := []byte(`{
+		"code": 200,
+		"data": {
+			"id": "task_seedream",
+			"status": "completed",
+			"result": {
+				"images": [{
+					"url": ["https://cdn/base.png", "https://cdn/title.png"],
+					"sizes": ["840x1248", "1512x702"],
+					"output_formats": ["png", "png"],
+					"backgrounds": ["opaque", "transparent"],
+					"layers": [
+						{"z_index": 0, "size": "840x1248", "output_format": "png", "background": "opaque"},
+						{
+							"z_index": 1,
+							"size": "1512x702",
+							"background": "transparent",
+							"name": "Sale title",
+							"bounding_box": {"absolute": [84, 156, 756, 468]},
+							"text_recognition": {"text": "SUMMER SALE"}
+						}
+					]
+				}]
+			}
+		}
+	}`)
+	info, err := parseTaskResult(body)
+	require.NoError(t, err)
+	require.Equal(t, []string{"https://cdn/base.png", "https://cdn/title.png"}, info.Urls)
+	require.Len(t, info.ImageData, 2)
+	require.Equal(t, 0, *info.ImageData[0].ZIndex)
+	require.Equal(t, "840x1248", info.ImageData[0].Size)
+	require.Equal(t, "opaque", info.ImageData[0].Background)
+	require.Equal(t, 1, *info.ImageData[1].ZIndex)
+	require.Equal(t, "Sale title", info.ImageData[1].Name)
+	require.Contains(t, string(info.ImageData[1].TextRecognition), "SUMMER SALE")
+}
+
 func TestParseTaskResultImages(t *testing.T) {
 	body := []byte(`{
 		"code": 200,

@@ -16,6 +16,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/relay/channel"
 	taskcommon "github.com/QuantumNous/new-api/relay/channel/task/taskcommon"
+	"github.com/QuantumNous/new-api/relay/channel/volcengine"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/service"
 
@@ -49,6 +50,7 @@ var ModelList = []string{
 	"gemini-3.1-flash-image-preview-official",
 	"gemini-3.1-flash-lite-image",
 	"GG-nano-banana-2-lite",
+	"doubao-seedream-5.5",
 }
 
 // TaskAdaptor 把四字段图片请求转成 APIMart 的异步生图任务。
@@ -186,39 +188,51 @@ func (a *TaskAdaptor) AdjustBillingOnComplete(task *model.Task, result *relaycom
 }
 
 type upstreamBody struct {
-	Model              string   `json:"model"`
-	Prompt             string   `json:"prompt"`
-	N                  int      `json:"n,omitempty"`
-	Size               string   `json:"size,omitempty"`
-	Resolution         string   `json:"resolution,omitempty"`
-	Quality            string   `json:"quality,omitempty"`
-	OutputFormat       string   `json:"output_format,omitempty"`
-	OutputCompression  int      `json:"output_compression,omitempty"`
-	ImageURLs          []string `json:"image_urls,omitempty"`
-	Background         string   `json:"background,omitempty"`
-	Moderation         string   `json:"moderation,omitempty"`
-	MaskURL            string   `json:"mask_url,omitempty"`
-	MarkupURL          string   `json:"markup_url,omitempty"`
-	Complexity         string   `json:"complexity,omitempty"`
-	AspectRatio        string   `json:"aspect_ratio,omitempty"`
-	SafetyTolerance    *int     `json:"safety_tolerance,omitempty"`
-	Grounding          *bool    `json:"grounding,omitempty"`
-	Seed               *int64   `json:"seed,omitempty"`
-	Steps              *int     `json:"steps,omitempty"`
-	Width              *int     `json:"width,omitempty"`
-	Height             *int     `json:"height,omitempty"`
-	WebGrounding       *bool    `json:"web_grounding,omitempty"`
-	AutoAspectRatio    *bool    `json:"auto_aspect_ratio,omitempty"`
-	NegativePrompt     string   `json:"negative_prompt,omitempty"`
-	PromptExtend       *bool    `json:"prompt_extend,omitempty"`
-	PromptExtendMode   string   `json:"prompt_extend_mode,omitempty"`
-	NsfwCheck          *bool    `json:"nsfw_check,omitempty"`
-	Task               string   `json:"task,omitempty"`
-	ThinkingLevel      string   `json:"thinking_level,omitempty"`
-	MediaResolution    string   `json:"media_resolution,omitempty"`
-	GoogleSearch       *bool    `json:"google_search,omitempty"`
-	GoogleImageSearch  *bool    `json:"google_image_search,omitempty"`
-	LayerDecomposition *bool    `json:"layer_decomposition,omitempty"`
+	Model              string                  `json:"model"`
+	Prompt             string                  `json:"prompt,omitempty"`
+	N                  int                     `json:"n,omitempty"`
+	Size               string                  `json:"size,omitempty"`
+	Resolution         string                  `json:"resolution,omitempty"`
+	Quality            string                  `json:"quality,omitempty"`
+	OutputFormat       string                  `json:"output_format,omitempty"`
+	OutputCompression  int                     `json:"output_compression,omitempty"`
+	ImageURLs          []string                `json:"image_urls,omitempty"`
+	Background         string                  `json:"background,omitempty"`
+	Moderation         string                  `json:"moderation,omitempty"`
+	MaskURL            string                  `json:"mask_url,omitempty"`
+	MarkupURL          string                  `json:"markup_url,omitempty"`
+	Complexity         string                  `json:"complexity,omitempty"`
+	AspectRatio        string                  `json:"aspect_ratio,omitempty"`
+	SafetyTolerance    *int                    `json:"safety_tolerance,omitempty"`
+	Grounding          *bool                   `json:"grounding,omitempty"`
+	Seed               *int64                  `json:"seed,omitempty"`
+	Steps              *int                    `json:"steps,omitempty"`
+	Width              *int                    `json:"width,omitempty"`
+	Height             *int                    `json:"height,omitempty"`
+	WebGrounding       *bool                   `json:"web_grounding,omitempty"`
+	AutoAspectRatio    *bool                   `json:"auto_aspect_ratio,omitempty"`
+	NegativePrompt     string                  `json:"negative_prompt,omitempty"`
+	PromptExtend       *bool                   `json:"prompt_extend,omitempty"`
+	PromptExtendMode   string                  `json:"prompt_extend_mode,omitempty"`
+	NsfwCheck          *bool                   `json:"nsfw_check,omitempty"`
+	Task               string                  `json:"task,omitempty"`
+	ThinkingLevel      string                  `json:"thinking_level,omitempty"`
+	MediaResolution    string                  `json:"media_resolution,omitempty"`
+	GoogleSearch       *bool                   `json:"google_search,omitempty"`
+	GoogleImageSearch  *bool                   `json:"google_image_search,omitempty"`
+	LayerDecomposition *bool                   `json:"layer_decomposition,omitempty"`
+	LayerOptions       *layerDecompositionOpts `json:"layer_decomposition_options,omitempty"`
+	OptimizePrompt     *optimizePromptOpts     `json:"optimize_prompt_options,omitempty"`
+	Watermark          *bool                   `json:"watermark,omitempty"`
+}
+
+type layerDecompositionOpts struct {
+	MaxImages       *int  `json:"max_images,omitempty"`
+	TextRecognition *bool `json:"text_recognition,omitempty"`
+}
+
+type optimizePromptOpts struct {
+	Mode string `json:"mode,omitempty"`
 }
 
 func buildUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstreamBody {
@@ -243,6 +257,8 @@ func buildUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstream
 		return buildGemini3ProUpstreamBody(modelName, req)
 	case isGemini31FlashImage(modelName):
 		return buildGemini31FlashUpstreamBody(modelName, req)
+	case isSeedream55(modelName), isSeedream55(req.Model):
+		return buildSeedream55UpstreamBody(req)
 	}
 	body := upstreamBody{
 		Model:        modelName,
@@ -1078,6 +1094,8 @@ func validateExtras(req relaycommon.TaskSubmitReq) error {
 		return nil
 	case isGemini31FlashImage(req.Model):
 		return nil
+	case isSeedream55(req.Model):
+		return validateSeedream55(req)
 	}
 	is26 := strings.Contains(req.Model, "image-2.6")
 	format := strings.ToLower(req.OutputFormat)
@@ -1264,6 +1282,155 @@ func validatePixelPair(meta map[string]interface{}, minEdge, maxEdge, maxPixels 
 	return nil
 }
 
+func isSeedream55(modelName string) bool {
+	switch strings.TrimSpace(modelName) {
+	case "doubao-seedream-5.5", "seedream-5-5":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateSeedream55(req relaycommon.TaskSubmitReq) error {
+	extra, err := common.Marshal(req.Metadata)
+	if err != nil {
+		return err
+	}
+	return volcengine.ValidateSeedreamImage(req.Model, req.Size, req.Resolution, req.Ratio, req.OutputFormat, len(req.Images), req.N, extra)
+}
+
+func buildSeedream55UpstreamBody(req relaycommon.TaskSubmitReq) upstreamBody {
+	layer, _, _ := metaBool(req.Metadata, "layer_decomposition")
+	size, resolution := seedream55Size(req, layer)
+	body := upstreamBody{
+		Model:        "seedream-5-5",
+		Prompt:       req.Prompt,
+		N:            1,
+		Size:         size,
+		Resolution:   resolution,
+		OutputFormat: req.OutputFormat,
+		ImageURLs:    append([]string(nil), req.Images...),
+	}
+	if req.Watermark == nil {
+		watermark := true
+		body.Watermark = &watermark
+	} else {
+		body.Watermark = req.Watermark
+	}
+	if mode := strings.TrimSpace(metaString(req.Metadata, "optimize_prompt_mode")); mode != "" {
+		body.OptimizePrompt = &optimizePromptOpts{Mode: mode}
+	}
+	if background := strings.TrimSpace(metaString(req.Metadata, "background")); background != "" {
+		body.Background = background
+	}
+	if _, ok, _ := metaBool(req.Metadata, "layer_decomposition"); ok {
+		body.LayerDecomposition = &layer
+	}
+	if layer {
+		opts := &layerDecompositionOpts{}
+		if maxImages, present, err := metaInt(req.Metadata, "layer_max_images"); err == nil && present {
+			n := int(maxImages)
+			opts.MaxImages = &n
+		}
+		if text, present, err := metaBool(req.Metadata, "text_recognition"); err == nil && present {
+			opts.TextRecognition = &text
+		}
+		if opts.MaxImages != nil || opts.TextRecognition != nil {
+			body.LayerOptions = opts
+		}
+	}
+	return body
+}
+
+// seedream55Size 把我们的两种尺寸写法换成 APIMart 的 size 和 resolution。
+// 图片生成：像素 size 原样作为 size；否则 size 写比例，resolution 写档位。
+// 图层拆分：档位写进 size，都不传时为 auto。
+func seedream55Size(req relaycommon.TaskSubmitReq, layer bool) (string, string) {
+	if layer {
+		if req.Resolution != "" {
+			return req.Resolution, ""
+		}
+		return "auto", ""
+	}
+	if req.Size != "" {
+		return req.Size, ""
+	}
+	ratio := req.Ratio
+	if ratio == "" {
+		ratio = "1:1"
+	}
+	resolution := req.Resolution
+	if resolution == "" {
+		resolution = "2K"
+	}
+	return ratio, resolution
+}
+
+type apimartResultImage struct {
+	URL           json.RawMessage `json:"url"`
+	Sizes         []string        `json:"sizes"`
+	OutputFormats []string        `json:"output_formats"`
+	Backgrounds   []string        `json:"backgrounds"`
+	Layers        []apimartLayer  `json:"layers"`
+}
+
+type apimartLayer struct {
+	ZIndex          *int            `json:"z_index"`
+	Size            string          `json:"size"`
+	OutputFormat    string          `json:"output_format"`
+	Background      string          `json:"background"`
+	Name            string          `json:"name"`
+	Description     string          `json:"description"`
+	BoundingBox     json.RawMessage `json:"bounding_box"`
+	TextRecognition json.RawMessage `json:"text_recognition"`
+}
+
+func apimartImageData(image apimartResultImage) []dto.ImageData {
+	urls := imageURLs(image.URL)
+	count := len(urls)
+	if len(image.Layers) > count {
+		count = len(image.Layers)
+	}
+	out := make([]dto.ImageData, 0, count)
+	for i := 0; i < count; i++ {
+		item := dto.ImageData{}
+		if i < len(urls) {
+			item.Url = urls[i]
+		}
+		if i < len(image.Sizes) {
+			item.Size = image.Sizes[i]
+		}
+		if i < len(image.OutputFormats) {
+			item.OutputFormat = image.OutputFormats[i]
+		}
+		if i < len(image.Backgrounds) {
+			item.Background = image.Backgrounds[i]
+		}
+		if i < len(image.Layers) {
+			layer := image.Layers[i]
+			item.ZIndex = layer.ZIndex
+			if layer.Size != "" {
+				item.Size = layer.Size
+			}
+			if layer.OutputFormat != "" {
+				item.OutputFormat = layer.OutputFormat
+			}
+			if layer.Background != "" {
+				item.Background = layer.Background
+			}
+			item.Name = layer.Name
+			item.Description = layer.Description
+			item.BoundingBox = layer.BoundingBox
+			item.TextRecognition = layer.TextRecognition
+		}
+		if item.Url == "" {
+			continue
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
 func parseTaskResult(respBody []byte) (*relaycommon.TaskInfo, error) {
 	var resp struct {
 		Code    int    `json:"code"`
@@ -1273,9 +1440,7 @@ func parseTaskResult(respBody []byte) (*relaycommon.TaskInfo, error) {
 			Status   string `json:"status"`
 			Progress int    `json:"progress"`
 			Result   struct {
-				Images []struct {
-					URL json.RawMessage `json:"url"`
-				} `json:"images"`
+				Images []apimartResultImage `json:"images"`
 			} `json:"result"`
 			Error *struct {
 				Message string `json:"message"`
@@ -1321,6 +1486,7 @@ func parseTaskResult(respBody []byte) (*relaycommon.TaskInfo, error) {
 		info.Progress = "100%"
 		for _, image := range resp.Data.Result.Images {
 			info.Urls = append(info.Urls, imageURLs(image.URL)...)
+			info.ImageData = append(info.ImageData, apimartImageData(image)...)
 		}
 		if len(info.Urls) > 0 {
 			info.Url = info.Urls[0]

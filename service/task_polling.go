@@ -464,7 +464,17 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		if task.FinishTime == 0 {
 			task.FinishTime = now
 		}
-		if len(taskResult.Urls) > 0 {
+		if len(taskResult.ImageData) > 0 {
+			if imgBytes, err := common.Marshal(dto.ImageResponse{Data: taskResult.ImageData}); err == nil {
+				task.Data = imgBytes
+			}
+			for _, image := range taskResult.ImageData {
+				if image.Url != "" {
+					task.PrivateData.ResultURL = image.Url
+					break
+				}
+			}
+		} else if len(taskResult.Urls) > 0 {
 			// 多图任务（如 TencentVOD Kling/OG n>1）：将所有 URL 构建为 dto.ImageResponse 写入
 			// task.Data，覆盖上方 redactVideoResponseBody 的结果。
 			// TaskModel2ImageTaskDto 优先从 task.Data 的 ImageResponse 格式读取，
