@@ -152,6 +152,26 @@ func TestBuildVideoRequestBodyHailuoForwardsDurationResolutionAndRatio(t *testin
 	require.Equal(t, "16:9", gjson.GetBytes(body, "OutputConfig.AspectRatio").String())
 }
 
+func TestBuildVideoRequestBodyHailuoH3DowngradesResolution(t *testing.T) {
+	body1080, _ := buildVideoBody(t, "hailuo-video-h3", relaycommon.TaskSubmitReq{
+		Prompt:     "a cat",
+		Resolution: "1080P",
+	})
+	require.Equal(t, "768P", gjson.GetBytes(body1080, "OutputConfig.Resolution").String())
+
+	body4K, _ := buildVideoBody(t, "hailuo-video-h3", relaycommon.TaskSubmitReq{
+		Prompt:     "a cat",
+		Resolution: "4K",
+	})
+	require.Equal(t, "2K", gjson.GetBytes(body4K, "OutputConfig.Resolution").String())
+
+	body2K, _ := buildVideoBody(t, "hailuo-video-h3", relaycommon.TaskSubmitReq{
+		Prompt:     "a cat",
+		Resolution: "2K",
+	})
+	require.Equal(t, "2K", gjson.GetBytes(body2K, "OutputConfig.Resolution").String())
+}
+
 func TestBuildVideoRequestBodyHailuoOmitsUnsetDurationAndRatio(t *testing.T) {
 	body, info := buildVideoBody(t, "hailuo-video-02", relaycommon.TaskSubmitReq{
 		Prompt: "a cat",

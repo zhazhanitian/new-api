@@ -33,6 +33,15 @@ func TestPatchVideoBillingBodyMirrorsUnifiedAudioAndPrompt(t *testing.T) {
 	require.Equal(t, "Enabled", gjson.GetBytes(preferred, "metadata.enhance_prompt").String())
 }
 
+func TestPatchVideoBillingBodyDowngradesHailuoH3Resolution(t *testing.T) {
+	patched := PatchVideoBillingBody([]byte(`{"model":"hailuo-video-h3","resolution":"1080P","duration":10}`))
+	require.Equal(t, "768P", gjson.GetBytes(patched, "resolution").String())
+	fourK := PatchVideoBillingBody([]byte(`{"model":"MiniMax-H3","resolution":"4k"}`))
+	require.Equal(t, "2K", gjson.GetBytes(fourK, "resolution").String())
+	other := PatchVideoBillingBody([]byte(`{"model":"hailuo-video-02","resolution":"1080P"}`))
+	require.Equal(t, "1080P", gjson.GetBytes(other, "resolution").String())
+}
+
 func TestPatchVideoBillingBodyKeepsResolutionSize(t *testing.T) {
 	body := []byte(`{"size":"720P","metadata":{"resolution":"1080P"}}`)
 	patched := PatchVideoBillingBody(body)

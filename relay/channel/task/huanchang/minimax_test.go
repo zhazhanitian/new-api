@@ -74,8 +74,15 @@ func TestBuildMiniMaxEmptyImageRoleStaysReference(t *testing.T) {
 	}, "hailuo-video-h3")
 	require.NoError(t, err)
 	require.Equal(t, "MiniMax-H3", body.Model)
-	require.Equal(t, "1080P", body.Resolution)
+	require.Equal(t, "768P", body.Resolution)
 	require.Equal(t, 6, body.Duration)
+
+	fourK, err := buildMiniMaxRequest(relaycommon.TaskSubmitReq{
+		Prompt:     "奔跑",
+		Resolution: "4K",
+	}, "hailuo-video-h3")
+	require.NoError(t, err)
+	require.Equal(t, "2K", fourK.Resolution)
 	require.Equal(t, "reference_image", body.Content[1].Role)
 }
 

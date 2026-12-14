@@ -251,16 +251,12 @@ func miniMaxRoleCount(media []taskcommon.VideoContentItem, role string) int {
 
 func miniMaxResolution(resolution string) (string, error) {
 	switch strings.ToUpper(strings.TrimSpace(resolution)) {
-	case "", "768", "768P":
+	case "", "768", "768P", "1080", "1080P":
 		return "768P", nil
-	case "1080", "1080P":
-		return "1080P", nil
-	case "2K":
+	case "2K", "4K":
 		return "2K", nil
-	case "4K":
-		return "4K", nil
 	default:
-		return "", fmt.Errorf("hailuo-video-h3 分辨率只支持 768P、1080P、2K、4K")
+		return "", fmt.Errorf("hailuo-video-h3 分辨率只支持 768P、2K")
 	}
 }
 
