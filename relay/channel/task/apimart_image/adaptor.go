@@ -39,6 +39,8 @@ var ModelList = []string{
 	"hy-image-v3.5-preview",
 	"gemini-nano-banana-3",
 	"GG-nano-banana-3",
+	"gemini-nano-banana-2.1",
+	"GG-nano-banana-2.1",
 	"GG-3-pro-image",
 	"gemini-3-pro-image",
 	"gemini-3-pro-image-preview",
@@ -231,6 +233,8 @@ func buildUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstream
 		return buildHyImageUpstreamBody(modelName, req)
 	case isNanoBanana3(modelName):
 		return buildNanoBanana3UpstreamBody(modelName, req)
+	case isNanoBanana21(modelName):
+		return buildNanoBanana21UpstreamBody(modelName, req)
 	case isGemini3ProImage(modelName):
 		return buildGemini3ProUpstreamBody(modelName, req)
 	case isGemini31FlashImage(modelName):
@@ -726,6 +730,33 @@ func buildGemini3ProUpstreamBody(modelName string, req relaycommon.TaskSubmitReq
 	}
 }
 
+func isNanoBanana21(modelName string) bool {
+	switch strings.TrimSpace(modelName) {
+	case "gemini-nano-banana-2.1", "GG-nano-banana-2.1":
+		return true
+	default:
+		return false
+	}
+}
+
+func buildNanoBanana21UpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstreamBody {
+	resolution := req.Resolution
+	if resolution == "" {
+		resolution = "1K"
+	}
+	body := upstreamBody{
+		Model:      modelName,
+		Prompt:     req.Prompt,
+		N:          req.N,
+		Resolution: resolution,
+		ImageURLs:  append([]string(nil), req.Images...),
+	}
+	if req.Ratio != "" {
+		body.Size = req.Ratio
+	}
+	return body
+}
+
 func isNanoBanana3(modelName string) bool {
 	switch strings.TrimSpace(modelName) {
 	case "gemini-nano-banana-3", "GG-nano-banana-3":
@@ -1005,6 +1036,11 @@ func validateExtras(req relaycommon.TaskSubmitReq) error {
 		return validateHyImageExtras(req)
 	case isNanoBanana3(req.Model):
 		return validateNanoBanana3Extras(req)
+	case isNanoBanana21(req.Model):
+		if strings.TrimSpace(req.OutputFormat) != "" {
+			return fmt.Errorf("output_format is not supported")
+		}
+		return nil
 	case isGemini3ProImage(req.Model):
 		return nil
 	case isGemini31FlashImage(req.Model):

@@ -366,6 +366,45 @@ func TestValidateExtras(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestNanoBanana21Body(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}, TaskRelayInfo: &relaycommon.TaskRelayInfo{}}
+	req := relaycommon.TaskSubmitReq{
+		Model: "GG-nano-banana-2.1", Prompt: "lake", Resolution: "2K", N: 4,
+		Images: []string{"https://example.com/a.png", "https://example.com/b.png"},
+		Metadata: map[string]interface{}{
+			"google_search": true,
+			"nsfw_check":    true,
+		},
+	}
+	require.NoError(t, validateExtras(req))
+	c.Set("task_request", req)
+	info.ChannelMeta.UpstreamModelName = "gemini-nano-banana-2.1"
+	reader, err := (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw := readAll(t, reader)
+	require.Equal(t, "gemini-nano-banana-2.1", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "2K", gjson.GetBytes(raw, "resolution").String())
+	require.Equal(t, int64(4), gjson.GetBytes(raw, "n").Int())
+	require.Equal(t, int64(2), gjson.GetBytes(raw, "image_urls.#").Int())
+	require.False(t, gjson.GetBytes(raw, "size").Exists())
+	require.False(t, gjson.GetBytes(raw, "google_search").Exists())
+	require.False(t, gjson.GetBytes(raw, "nsfw_check").Exists())
+
+	auto := relaycommon.TaskSubmitReq{Model: "gemini-nano-banana-2.1", Prompt: "cat", Ratio: "auto"}
+	require.NoError(t, validateExtras(auto))
+	c.Set("task_request", auto)
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "auto", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "1K", gjson.GetBytes(raw, "resolution").String())
+
+	formatted := relaycommon.TaskSubmitReq{Model: "GG-nano-banana-2.1", Prompt: "cat", OutputFormat: "png"}
+	require.Error(t, validateExtras(formatted))
+}
+
 func TestGemini31FlashBody(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())

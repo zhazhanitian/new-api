@@ -117,6 +117,14 @@ func imageSpecs() []imageSpec {
 			formatAliases:   map[string]string{"jpg": "jpeg"},
 		},
 		{
+			names:           []string{"gemini-nano-banana-2.1", "GG-nano-banana-2.1"},
+			allowResolution: true,
+			allowRatio:      true,
+			resolutions:     []string{"1K", "2K", "4K"},
+			ratios:          nanoBananaRatios,
+			maxN:            4,
+		},
+		{
 			names:           []string{"kling-image-2.1", "kling-image-3.0"},
 			allowResolution: true,
 			allowRatio:      true,
