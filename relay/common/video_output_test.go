@@ -34,6 +34,24 @@ func TestNormalizeVideoResolutionRatioFromPixelSize(t *testing.T) {
 	}
 }
 
+func TestNormalizeVideoResolutionRatioDowngradesHailuoH3(t *testing.T) {
+	req := &TaskSubmitReq{Model: "hailuo-video-h3", Resolution: "1080p"}
+	NormalizeVideoResolutionRatio(req)
+	if req.Resolution != "768P" {
+		t.Fatalf("1080p = %s", req.Resolution)
+	}
+	req = &TaskSubmitReq{Model: "hailuo-video-h3-hc", Resolution: "4K"}
+	NormalizeVideoResolutionRatio(req)
+	if req.Resolution != "2K" {
+		t.Fatalf("4K = %s", req.Resolution)
+	}
+	req = &TaskSubmitReq{Model: "hailuo-video-02", Resolution: "1080P"}
+	NormalizeVideoResolutionRatio(req)
+	if req.Resolution != "1080P" {
+		t.Fatalf("other hailuo changed: %s", req.Resolution)
+	}
+}
+
 func TestNormalizeVideoResolutionRatioFromMetadata(t *testing.T) {
 	req := &TaskSubmitReq{Metadata: map[string]interface{}{"resolution": "768P", "ratio": "4:3"}}
 	NormalizeVideoResolutionRatio(req)

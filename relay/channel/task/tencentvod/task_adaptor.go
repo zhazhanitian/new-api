@@ -422,10 +422,26 @@ func (a *TaskAdaptor) buildVideoRequestBody(c *gin.Context, info *relaycommon.Re
 
 	var meta videoTaskMetadata
 	_ = taskcommon.UnmarshalMetadata(taskReq.Metadata, &meta)
+	if enabled, ok := taskcommon.GenerateAudioEnabled(taskReq.Metadata); ok {
+		meta.AudioGeneration = "Disabled"
+		if enabled {
+			meta.AudioGeneration = "Enabled"
+		}
+	}
+	if enabled, ok := taskcommon.PromptExtendEnabled(taskReq.Metadata); ok {
+		meta.EnhancePrompt = "Disabled"
+		if enabled {
+			meta.EnhancePrompt = "Enabled"
+		}
+	}
 
 	lookupModel := resolveModelName(info)
 	tencentModelName := getVideoModelName(lookupModel)
 	modelVersion := getVideoModelVersion(lookupModel)
+	// 请求体里的 model 可能还没写上。渠道映射后的名字也要认，避免 1080P、4K 原样发给腾讯。
+	if relaycommon.IsHailuoVideoH3(lookupModel) || relaycommon.IsHailuoVideoH3(taskReq.Model) {
+		taskReq.Resolution = relaycommon.DowngradeHailuoH3Resolution("hailuo-video-h3", taskReq.Resolution)
+	}
 
 	seed := meta.Seed
 	if taskReq.Seed != nil {

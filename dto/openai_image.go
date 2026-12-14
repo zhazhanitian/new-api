@@ -186,9 +186,17 @@ type ImageResponse struct {
 }
 
 type ImageData struct {
-	Url           string `json:"url"`
-	B64Json       string `json:"b64_json"`
-	RevisedPrompt string `json:"revised_prompt"`
+	Url             string          `json:"url"`
+	B64Json         string          `json:"b64_json"`
+	RevisedPrompt   string          `json:"revised_prompt"`
+	Size            string          `json:"size,omitempty"`
+	OutputFormat    string          `json:"output_format,omitempty"`
+	Background      string          `json:"background,omitempty"`
+	ZIndex          *int            `json:"z_index,omitempty"`
+	Name            string          `json:"name,omitempty"`
+	Description     string          `json:"description,omitempty"`
+	BoundingBox     json.RawMessage `json:"bounding_box,omitempty"`
+	TextRecognition json.RawMessage `json:"text_recognition,omitempty"`
 }
 
 type ImageUsage struct {

@@ -41,6 +41,28 @@ func TestBuildVideoRequestBodyReferenceImagesAndSeed(t *testing.T) {
 	require.Equal(t, "Image", gjson.GetBytes(body, "FileInfos.0.Category").String())
 }
 
+func TestBuildVideoRequestBodyAcceptsUnifiedAudioAndPrompt(t *testing.T) {
+	body, _ := buildVideoBody(t, "kling-video-2.5", relaycommon.TaskSubmitReq{
+		Prompt: "a cat",
+		Metadata: map[string]interface{}{
+			"generate_audio": false,
+			"prompt_extend":  true,
+		},
+	})
+	require.Equal(t, "Disabled", gjson.GetBytes(body, "OutputConfig.AudioGeneration").String())
+	require.Equal(t, "Enabled", gjson.GetBytes(body, "EnhancePrompt").String())
+
+	legacy, _ := buildVideoBody(t, "kling-video-2.5", relaycommon.TaskSubmitReq{
+		Prompt: "a cat",
+		Metadata: map[string]interface{}{
+			"audio_generation": "Enabled",
+			"enhance_prompt":   "Disabled",
+		},
+	})
+	require.Equal(t, "Enabled", gjson.GetBytes(legacy, "OutputConfig.AudioGeneration").String())
+	require.Equal(t, "Disabled", gjson.GetBytes(legacy, "EnhancePrompt").String())
+}
+
 func TestBuildVideoRequestBodyKlingWithoutFilesKeepsAspectRatio(t *testing.T) {
 	body, info := buildVideoBody(t, "kling-video-2.5", relaycommon.TaskSubmitReq{
 		Prompt: "a cat",
@@ -128,6 +150,26 @@ func TestBuildVideoRequestBodyHailuoForwardsDurationResolutionAndRatio(t *testin
 	require.Equal(t, float64(12), gjson.GetBytes(body, "OutputConfig.Duration").Float())
 	require.Equal(t, "2K", gjson.GetBytes(body, "OutputConfig.Resolution").String())
 	require.Equal(t, "16:9", gjson.GetBytes(body, "OutputConfig.AspectRatio").String())
+}
+
+func TestBuildVideoRequestBodyHailuoH3DowngradesResolution(t *testing.T) {
+	body1080, _ := buildVideoBody(t, "hailuo-video-h3", relaycommon.TaskSubmitReq{
+		Prompt:     "a cat",
+		Resolution: "1080P",
+	})
+	require.Equal(t, "768P", gjson.GetBytes(body1080, "OutputConfig.Resolution").String())
+
+	body4K, _ := buildVideoBody(t, "hailuo-video-h3", relaycommon.TaskSubmitReq{
+		Prompt:     "a cat",
+		Resolution: "4K",
+	})
+	require.Equal(t, "2K", gjson.GetBytes(body4K, "OutputConfig.Resolution").String())
+
+	body2K, _ := buildVideoBody(t, "hailuo-video-h3", relaycommon.TaskSubmitReq{
+		Prompt:     "a cat",
+		Resolution: "2K",
+	})
+	require.Equal(t, "2K", gjson.GetBytes(body2K, "OutputConfig.Resolution").String())
 }
 
 func TestBuildVideoRequestBodyHailuoOmitsUnsetDurationAndRatio(t *testing.T) {

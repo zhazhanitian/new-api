@@ -282,7 +282,7 @@ func getVideoResolution(tencentModelName, size string) string {
 		}
 	}
 
-	// Hailuo H3 also accepts 2K/4K. Do not snap an explicit value onto 768P/1080P.
+	// Hailuo H3 的 2K 不在 768P/1080P 列表里。1080P、4K 已在进入这里之前收成 768P、2K。
 	if tencentModelName == "Hailuo" && normalized != "" {
 		return normalized
 	}

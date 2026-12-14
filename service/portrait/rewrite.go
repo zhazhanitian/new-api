@@ -73,6 +73,16 @@ func ResolveUpstreamAssetID(userId int, alias, assetId string) (string, error) {
 	return "", fmt.Errorf("素材 %s 尚未在渠道 %s 就绪", assetId, alias)
 }
 
+// RejectPortraitAssetURL 拒绝 Seedance 请求里的火山人像素材 ID。
+// 公网地址原样通过。只要是 asset://，不论渠道、不论是否在平台人像库里，都拒绝。
+func RejectPortraitAssetURL(url string) error {
+	assetId, ok := ParseAssetURL(url)
+	if !ok {
+		return nil
+	}
+	return fmt.Errorf("Seedance 已不支持火山人像素材 ID（asset://%s）。请改为传入公网可访问的图片或视频地址", assetId)
+}
+
 // RewriteAssetURL 把 asset://逻辑ID 改写成指定渠道的 asset://上游ID。
 // 不是 asset:// 的 URL 原样返回。
 func RewriteAssetURL(userId int, alias, url string) (string, error) {

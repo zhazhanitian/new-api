@@ -24,7 +24,6 @@ import (
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/service"
 	portraitSvc "github.com/QuantumNous/new-api/service/portrait"
-	"github.com/QuantumNous/new-api/setting/portrait_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
@@ -139,31 +138,36 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 	if taskErr = relaycommon.ValidateBasicTaskRequest(c, info, constant.TaskActionGenerate); taskErr != nil {
 		return taskErr
 	}
-	// 人像素材：请求里的 asset:// 必须在当前选中渠道就绪。放在预扣费之前，失败按 400 返回。
+	// 火山人像素材 ID 即将下线。请求里出现 asset:// 时直接拒绝，不再按渠道改写。
 	if req, err := relaycommon.GetTaskRequest(c); err == nil {
 		for _, item := range taskcommon.NormalizeVideoContent(req) {
-			if _, err := portraitSvc.RewriteAssetURL(info.UserId, portrait_setting.AliasForChannelType(info.ChannelType), item.URL); err != nil {
-				return service.TaskErrorWrapperLocal(err, "portrait_asset_unavailable", http.StatusBadRequest)
+			if err := portraitSvc.RejectPortraitAssetURL(item.URL); err != nil {
+				return service.TaskErrorWrapperLocal(err, "portrait_asset_unsupported", http.StatusBadRequest)
+			}
+		}
+		if strings.Contains(strings.ToLower(req.Model), "seedream") {
+			var extra json.RawMessage
+			if len(req.Metadata) > 0 {
+				extra, _ = json.Marshal(req.Metadata)
+			}
+			if err := volcengine.ValidateSeedreamImage(req.Model, req.Size, req.Resolution, req.Ratio, req.OutputFormat, len(req.Images), req.N, extra); err != nil {
+				return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
 			}
 		}
 	}
 	return nil
 }
 
-// rewritePortraitAssets 把 content 里的 asset://逻辑ID 改写成当前渠道账号的上游 ID。
-// 素材必须属于该用户，且当前渠道的绑定为 Active，否则报错，不透传给上游。
-func rewritePortraitAssets(userId, channelType int, content []ContentItem) error {
-	alias := portrait_setting.AliasForChannelType(channelType)
+// rejectPortraitAssets 拒绝 content 里的 asset://。公网地址保持不变。
+func rejectPortraitAssets(content []ContentItem) error {
 	for i := range content {
 		for _, media := range []*MediaURL{content[i].ImageURL, content[i].VideoURL, content[i].AudioURL} {
 			if media == nil {
 				continue
 			}
-			rewritten, err := portraitSvc.RewriteAssetURL(userId, alias, media.URL)
-			if err != nil {
+			if err := portraitSvc.RejectPortraitAssetURL(media.URL); err != nil {
 				return err
 			}
-			media.URL = rewritten
 		}
 	}
 	return nil
@@ -282,7 +286,7 @@ func (a *TaskAdaptor) BuildRequestBody(c *gin.Context, info *relaycommon.RelayIn
 	if err != nil {
 		return nil, errors.Wrap(err, "convert request payload failed")
 	}
-	if err = rewritePortraitAssets(info.UserId, info.ChannelType, body.Content); err != nil {
+	if err = rejectPortraitAssets(body.Content); err != nil {
 		return nil, err
 	}
 	if info.IsModelMapped {
@@ -684,7 +688,10 @@ func (a *TaskAdaptor) ExecuteBackgroundTask(info *relaycommon.RelayInfo) (result
 	// 将 TaskSubmitReq 还原为 dto.ImageRequest，再走与同步接口相同的转换逻辑
 	imgReq := taskReqToImageReq(req, info)
 	// 调用与 /v1/images/generations 同步接口完全相同的转换函数，确保请求格式一致
-	upstream := volcengine.ConvertToImageGenRequest(imgReq)
+	upstream, err := volcengine.ConvertToImageGenRequest(imgReq)
+	if err != nil {
+		return "", nil, err
+	}
 
 	data, err := common.Marshal(upstream)
 	if err != nil {
@@ -813,7 +820,7 @@ func taskReqToImageReq(req *relaycommon.TaskSubmitReq, info *relaycommon.RelayIn
 		}
 	}
 
-	// Metadata 中的渠道专属参数（guidance_scale 等）→ ExtraFields。
+	// Metadata 中的渠道专属参数 → ExtraFields。guidance_scale 在火山请求里会被丢掉。
 	// 顶层 watermark 已在上面还原，不从 metadata 取。
 	if len(req.Metadata) > 0 {
 		if b, merr := common.Marshal(req.Metadata); merr == nil {

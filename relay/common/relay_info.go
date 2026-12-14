@@ -843,12 +843,14 @@ type TaskInfo struct {
 	// 若非空，task_polling.go 轮询路径会将其序列化为 dto.ImageResponse 写入 task.Data，
 	// TaskModel2ImageTaskDto 优先从 task.Data 中读取全部图片。
 	// Url 同时保持与 Urls[0] 一致，保证单图逻辑不受影响。
-	Urls             []string `json:"urls,omitempty"`
-	RemoteUrl        string   `json:"remote_url,omitempty"`
-	Progress         string   `json:"progress,omitempty"`
-	CompletionTokens int      `json:"completion_tokens,omitempty"` // 用于按倍率计费
-	TotalTokens      int      `json:"total_tokens,omitempty"`      // 用于按倍率计费
-	ActualImages     int      `json:"actual_images,omitempty"`     // 实际生成图片数（用于生图少图比例退款）
+	Urls []string `json:"urls,omitempty"`
+	// ImageData 带图层信息的图片结果。轮询成功时优先写入 task.Data，查询接口据此返回尺寸、图层和文字识别。
+	ImageData        []dto.ImageData `json:"image_data,omitempty"`
+	RemoteUrl        string          `json:"remote_url,omitempty"`
+	Progress         string          `json:"progress,omitempty"`
+	CompletionTokens int             `json:"completion_tokens,omitempty"` // 用于按倍率计费
+	TotalTokens      int             `json:"total_tokens,omitempty"`      // 用于按倍率计费
+	ActualImages     int             `json:"actual_images,omitempty"`     // 实际生成图片数（用于生图少图比例退款）
 	// ExpectedImages 实际发往上游 API 的多图请求数（如 TencentVOD OutputImageCount）。
 	// 预扣时表达式按此 n 计费（expression 含 * n），结算时以此为除数做多退少补。
 	// 与 ActualImages 配合使用，两者均从上游响应中读取，保证预扣和结算依据相同。

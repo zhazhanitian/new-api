@@ -54,17 +54,19 @@ type imageSpec struct {
 }
 
 var (
-	qualityFive      = []string{"low", "medium", "high", "xhigh", "max"}
-	ggRatios         = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}
-	gg31Ratios       = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"}
-	klingRatios      = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9"}
-	omniRatios       = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9", "auto"}
-	apiRatios        = []string{"1:1", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "16:9", "9:16", "2:1", "1:2", "21:9", "9:21", "3:1", "1:3"}
-	fluxRatios       = []string{"21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5", "3:4", "5:7", "2:3", "9:16", "1:2", "9:21", "auto"}
-	maiRatios        = []string{"1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "2:1", "1:2", "21:9", "9:21", "4:1", "1:4", "auto"}
-	qwenImage3Ratios = []string{"1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3"}
-	museRatios       = []string{"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"}
-	hyImageRatios    = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "auto"}
+	qualityFive           = []string{"low", "medium", "high", "xhigh", "max"}
+	ggRatios              = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}
+	gg31Ratios            = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"}
+	klingRatios           = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9"}
+	omniRatios            = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9", "auto"}
+	apiRatios             = []string{"1:1", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "16:9", "9:16", "2:1", "1:2", "21:9", "9:21", "3:1", "1:3"}
+	fluxRatios            = []string{"21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1", "4:5", "3:4", "5:7", "2:3", "9:16", "1:2", "9:21", "auto"}
+	maiRatios             = []string{"1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "2:1", "1:2", "21:9", "9:21", "4:1", "1:4", "auto"}
+	qwenImage3Ratios      = []string{"1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3"}
+	museRatios            = []string{"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"}
+	hyImageRatios         = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "auto"}
+	nanoBananaRatios      = []string{"1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9", "auto"}
+	nanoBanana2LiteRatios = []string{"1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "5:4", "4:5", "21:9", "auto"}
 )
 
 var (
@@ -106,6 +108,33 @@ func imageSpecs() []imageSpec {
 			ratios:          gg31Ratios,
 		},
 		{
+			names:           []string{"gemini-nano-banana-3", "GG-nano-banana-3"},
+			allowResolution: true,
+			allowRatio:      true,
+			resolutions:     []string{"1K", "2K", "4K", "8K"},
+			ratios:          nanoBananaRatios,
+			maxN:            4,
+			outputFormats:   []string{"png", "jpeg", "svg"},
+			formatAliases:   map[string]string{"jpg": "jpeg"},
+		},
+		{
+			names:           []string{"gemini-nano-banana-2.1", "GG-nano-banana-2.1"},
+			allowResolution: true,
+			allowRatio:      true,
+			resolutions:     []string{"1K", "2K", "4K"},
+			ratios:          nanoBananaRatios,
+			maxN:            4,
+		},
+		{
+			names:           []string{"gemini-3.1-flash-lite-image", "GG-nano-banana-2-lite"},
+			allowResolution: true,
+			allowRatio:      true,
+			resolutions:     []string{"1K"},
+			ratios:          nanoBanana2LiteRatios,
+			maxN:            1,
+			maxRef:          14,
+		},
+		{
 			names:           []string{"kling-image-2.1", "kling-image-3.0"},
 			allowResolution: true,
 			allowRatio:      true,
@@ -141,6 +170,21 @@ func imageSpecs() []imageSpec {
 		},
 		{
 			names: []string{
+				"doubao-seedream-5.5",
+				"doubao-seedream-5-5-261028",
+			},
+			allowSize:              true,
+			allowResolution:        true,
+			allowRatio:             true,
+			resolutions:            []string{"1K", "1.5K", "2K"},
+			ratios:                 seedreamRatios,
+			sizeExcludesResolution: true,
+			sizeExcludesRatio:      true,
+			maxN:                   1,
+			outputFormats:          []string{"png", "jpeg"},
+		},
+		{
+			names: []string{
 				"doubao-seedream-5.0-pro",
 				"doubao-seedream-5.0-flash",
 				"doubao-seedream-5-0-pro-260628",
@@ -153,6 +197,8 @@ func imageSpecs() []imageSpec {
 			ratios:                 seedreamRatios,
 			sizeExcludesResolution: true,
 			sizeExcludesRatio:      true,
+			maxN:                   1,
+			outputFormats:          []string{"png", "jpeg"},
 		},
 		{
 			names:                  []string{"doubao-seedream-5-0-260128", "doubao-seedream-5-0-t2i-250804", "doubao-seedream-5.0-lite"},

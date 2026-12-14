@@ -277,6 +277,50 @@ func TestPixels_WxH(t *testing.T) {
 	}
 }
 
+func TestNanoBananaPrecharge(t *testing.T) {
+	expr := `
+let task = param("extra_fields.task");
+let format = param("output_format");
+let svg = task == "svg" || format == "svg";
+let upscale = task == "upscale";
+let layer = param("extra_fields.layer_decomposition") == true;
+let mask = param("extra_fields.mask_url") != nil && param("extra_fields.mask_url") != "" || param("extra_fields.mask") != nil && param("extra_fields.mask") != "";
+let res = param("resolution");
+let n = param("n") != nil && param("n") > 0 ? param("n") : 1;
+let band = layer && (res == nil || res == "") ? "2K" : ((res == "8K" || res == "8k") ? "8K" : (res == "4K" || res == "4k") ? "4K" : (res == "2K" || res == "2k") ? "2K" : "1K");
+let unit = band == "8K" ? 260975 : band == "4K" ? 86992 : band == "2K" ? 38663 : 25775;
+let imgCount = param("image") == nil ? 0 : (param("image.#") != nil && param("image.#") > 0 ? param("image.#") : 1);
+let pre = (svg ? 38663 : upscale ? unit * imgCount : layer ? unit * 7 : mask ? 38663 : unit * n) * 1.0;
+(p + cr + img + cc + img_o) > 0
+  ? tier("actual", ((p + cr + img + cc) * 1.2 + img_o * 24) * 7 / 7.3)
+  : tier("precharge", pre)
+`
+	cases := []struct {
+		name string
+		body string
+		p, imgO float64
+		want float64
+	}{
+		{"1k x2", `{"resolution":"1K","n":2}`, 0, 0, 25775 * 2},
+		{"upscale 4k two", `{"extra_fields":{"task":"upscale"},"resolution":"4K","image":["a","b"]}`, 0, 0, 86992 * 2},
+		{"layer default", `{"extra_fields":{"layer_decomposition":true},"image":"a"}`, 0, 0, 38663 * 7},
+		{"svg", `{"output_format":"svg"}`, 0, 0, 38663},
+		{"mask alias", `{"extra_fields":{"mask":"m.png"}}`, 0, 0, 38663},
+		{"tokens", `{}`, 1000, 1120, (1000*1.2 + 1120*24) * 7 / 7.3},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cost, _, err := billingexpr.RunExprWithRequest(expr, billingexpr.TokenParams{P: tc.p, ImgO: tc.imgO}, billingexpr.RequestInput{Body: []byte(tc.body)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if math.Abs(cost-tc.want) > 1e-4 {
+				t.Errorf("cost = %f, want %f", cost, tc.want)
+			}
+		})
+	}
+}
+
 func TestShortEdge(t *testing.T) {
 	cost, _, err := billingexpr.RunExprWithRequest(
 		`shortEdge(param("size"))`,

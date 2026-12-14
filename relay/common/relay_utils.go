@@ -274,7 +274,7 @@ func ValidateImageTaskRequest(c *gin.Context, info *RelayInfo) *dto.TaskError {
 	if err := common.UnmarshalBodyReusable(c, &imgReq); err != nil {
 		return createTaskError(err, "invalid_request", http.StatusBadRequest, true)
 	}
-	if strings.TrimSpace(imgReq.Prompt) == "" {
+	if strings.TrimSpace(imgReq.Prompt) == "" && !imageTaskAllowsEmptyPrompt(imgReq.Model, imgReq.ExtraFields) {
 		return createTaskError(fmt.Errorf("prompt is required"), "invalid_request", http.StatusBadRequest, true)
 	}
 
@@ -365,4 +365,39 @@ func ValidateImageTaskRequest(c *gin.Context, info *RelayInfo) *dto.TaskError {
 
 	storeTaskRequest(c, info, constant.TaskActionImageGenerate, req)
 	return nil
+}
+
+// imageTaskAllowsEmptyPrompt 只放行上游明确可以不写 prompt 的任务。
+// Seedream 图层拆分不传时由上游识别主体。Nano Banana 3 超分不需要提示词。
+func imageTaskAllowsEmptyPrompt(model string, extra json.RawMessage) bool {
+	if seedreamLayerSplitAllowsEmptyPrompt(model, extra) {
+		return true
+	}
+	switch strings.TrimSpace(model) {
+	case "gemini-nano-banana-3", "GG-nano-banana-3":
+	default:
+		return false
+	}
+	var fields struct {
+		Task string `json:"task"`
+	}
+	if json.Unmarshal(extra, &fields) != nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(fields.Task), "upscale")
+}
+
+// seedreamLayerSplitAllowsEmptyPrompt 只在 Seedream 图层拆分时允许不传 prompt。
+// 不传时上游自动识别图片里的主要元素。
+func seedreamLayerSplitAllowsEmptyPrompt(model string, extra json.RawMessage) bool {
+	if !strings.Contains(strings.ToLower(model), "seedream") {
+		return false
+	}
+	var fields struct {
+		Layer *bool `json:"layer_decomposition"`
+	}
+	if json.Unmarshal(extra, &fields) != nil || fields.Layer == nil {
+		return false
+	}
+	return *fields.Layer
 }

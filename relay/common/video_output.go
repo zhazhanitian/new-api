@@ -40,8 +40,31 @@ func NormalizeVideoResolutionRatio(req *TaskSubmitReq) {
 			ratio = ratioFromWxH(size)
 		}
 	}
-	req.Resolution = resolution
+	req.Resolution = DowngradeHailuoH3Resolution(req.Model, resolution)
 	req.Ratio = ratio
+}
+
+// DowngradeHailuoH3Resolution 把 hailuo-video-h3 的历史分辨率收成上游实际接受的两档。
+// 1080P 收到 768P，4K 收到 2K。其它模型原样返回。
+func DowngradeHailuoH3Resolution(modelName, resolution string) string {
+	if !IsHailuoVideoH3(modelName) {
+		return resolution
+	}
+	switch strings.ToUpper(strings.TrimSpace(resolution)) {
+	case "1080", "1080P":
+		return "768P"
+	case "4K":
+		return "2K"
+	default:
+		return resolution
+	}
+}
+
+// IsHailuoVideoH3 识别对外名、欢畅映射名和上游名。
+func IsHailuoVideoH3(modelName string) bool {
+	modelName = strings.TrimSpace(modelName)
+	modelName = strings.TrimSuffix(modelName, "-hc")
+	return modelName == "hailuo-video-h3" || modelName == "MiniMax-H3"
 }
 
 func legacyVideoResolutionRatio(metadata map[string]interface{}) (string, string) {

@@ -25,7 +25,10 @@ func TestTaskReqToImageReqKeepsWatermarkFalse(t *testing.T) {
 		},
 	}
 
-	upstream := volcengine.ConvertToImageGenRequest(taskReqToImageReq(req, info))
+	upstream, err := volcengine.ConvertToImageGenRequest(taskReqToImageReq(req, info))
+	if err != nil {
+		t.Fatal(err)
+	}
 	body, err := json.Marshal(upstream)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +51,10 @@ func TestTaskReqToImageReqOmitsUnsetWatermark(t *testing.T) {
 		},
 	}
 
-	upstream := volcengine.ConvertToImageGenRequest(taskReqToImageReq(req, info))
+	upstream, err := volcengine.ConvertToImageGenRequest(taskReqToImageReq(req, info))
+	if err != nil {
+		t.Fatal(err)
+	}
 	body, err := json.Marshal(upstream)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +76,10 @@ func TestTaskReqToImageReqMapsResolutionAndRatio(t *testing.T) {
 			UpstreamModelName: "doubao-seedream-5-0-pro-260628",
 		},
 	}
-	upstream := volcengine.ConvertToImageGenRequest(taskReqToImageReq(req, info))
+	upstream, err := volcengine.ConvertToImageGenRequest(taskReqToImageReq(req, info))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if upstream.Size != "2048x1152" {
 		t.Fatalf("size = %q, want 2048x1152", upstream.Size)
 	}

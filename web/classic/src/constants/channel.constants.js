@@ -219,6 +219,11 @@ export const CHANNEL_OPTIONS = [
     color: 'purple',
     label: 'APIMart Flow Music',
   },
+  {
+    value: 64,
+    color: 'blue',
+    label: '欢畅视频',
+  },
 ];
 
 // Channel types that support upstream model list fetching in UI.
