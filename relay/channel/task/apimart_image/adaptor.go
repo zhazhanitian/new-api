@@ -51,6 +51,9 @@ var ModelList = []string{
 	"gemini-3.1-flash-lite-image",
 	"GG-nano-banana-2-lite",
 	"doubao-seedream-5.5",
+	"doubao-seedream-5.0-pro",
+	"doubao-seedream-5.0-flash",
+	"doubao-seedream-5.0-lite",
 }
 
 // TaskAdaptor 把四字段图片请求转成 APIMart 的异步生图任务。
@@ -257,8 +260,8 @@ func buildUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstream
 		return buildGemini3ProUpstreamBody(modelName, req)
 	case isGemini31FlashImage(modelName):
 		return buildGemini31FlashUpstreamBody(modelName, req)
-	case isSeedream55(modelName), isSeedream55(req.Model):
-		return buildSeedream55UpstreamBody(req)
+	case seedreamAPIMartKind(modelName) != "", seedreamAPIMartKind(req.Model) != "":
+		return buildSeedreamUpstreamBody(modelName, req)
 	}
 	body := upstreamBody{
 		Model:        modelName,
@@ -1094,8 +1097,8 @@ func validateExtras(req relaycommon.TaskSubmitReq) error {
 		return nil
 	case isGemini31FlashImage(req.Model):
 		return nil
-	case isSeedream55(req.Model):
-		return validateSeedream55(req)
+	case seedreamAPIMartKind(req.Model) != "":
+		return validateSeedream(req)
 	}
 	is26 := strings.Contains(req.Model, "image-2.6")
 	format := strings.ToLower(req.OutputFormat)
@@ -1282,16 +1285,23 @@ func validatePixelPair(meta map[string]interface{}, minEdge, maxEdge, maxPixels 
 	return nil
 }
 
-func isSeedream55(modelName string) bool {
-	switch strings.TrimSpace(modelName) {
-	case "doubao-seedream-5.5", "seedream-5-5":
-		return true
+func seedreamAPIMartKind(modelName string) string {
+	name := strings.ToLower(strings.TrimSpace(modelName))
+	switch {
+	case name == "doubao-seedream-5.5" || name == "seedream-5-5" || strings.Contains(name, "5-5-"):
+		return "5.5"
+	case strings.Contains(name, "5.0-pro") || strings.Contains(name, "5-0-pro") || name == "seedream-5.0-pro":
+		return "pro"
+	case strings.Contains(name, "5.0-flash") || strings.Contains(name, "5-0-flash") || name == "seedream-5.0-flash":
+		return "flash"
+	case strings.Contains(name, "5.0-lite") || strings.Contains(name, "5-0-lite") || strings.Contains(name, "5-0-260128") || strings.Contains(name, "5-0-t2i"):
+		return "lite"
 	default:
-		return false
+		return ""
 	}
 }
 
-func validateSeedream55(req relaycommon.TaskSubmitReq) error {
+func validateSeedream(req relaycommon.TaskSubmitReq) error {
 	extra, err := common.Marshal(req.Metadata)
 	if err != nil {
 		return err
@@ -1299,13 +1309,21 @@ func validateSeedream55(req relaycommon.TaskSubmitReq) error {
 	return volcengine.ValidateSeedreamImage(req.Model, req.Size, req.Resolution, req.Ratio, req.OutputFormat, len(req.Images), req.N, extra)
 }
 
-func buildSeedream55UpstreamBody(req relaycommon.TaskSubmitReq) upstreamBody {
+func buildSeedreamUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstreamBody {
+	kind := seedreamAPIMartKind(req.Model)
+	if kind == "" {
+		kind = seedreamAPIMartKind(modelName)
+	}
 	layer, _, _ := metaBool(req.Metadata, "layer_decomposition")
-	size, resolution := seedream55Size(req, layer)
+	size, resolution := seedreamAPIMartSize(kind, modelName, req, layer)
+	n := req.N
+	if kind != "lite" {
+		n = 1
+	}
 	body := upstreamBody{
-		Model:        "seedream-5-5",
+		Model:        seedreamUpstreamModel(kind),
 		Prompt:       req.Prompt,
-		N:            1,
+		N:            n,
 		Size:         size,
 		Resolution:   resolution,
 		OutputFormat: req.OutputFormat,
@@ -1317,6 +1335,9 @@ func buildSeedream55UpstreamBody(req relaycommon.TaskSubmitReq) upstreamBody {
 	} else {
 		body.Watermark = req.Watermark
 	}
+	if kind == "lite" {
+		return body
+	}
 	if mode := strings.TrimSpace(metaString(req.Metadata, "optimize_prompt_mode")); mode != "" {
 		body.OptimizePrompt = &optimizePromptOpts{Mode: mode}
 	}
@@ -1326,11 +1347,11 @@ func buildSeedream55UpstreamBody(req relaycommon.TaskSubmitReq) upstreamBody {
 	if _, ok, _ := metaBool(req.Metadata, "layer_decomposition"); ok {
 		body.LayerDecomposition = &layer
 	}
-	if layer {
+	if kind == "5.5" && layer {
 		opts := &layerDecompositionOpts{}
 		if maxImages, present, err := metaInt(req.Metadata, "layer_max_images"); err == nil && present {
-			n := int(maxImages)
-			opts.MaxImages = &n
+			maxN := int(maxImages)
+			opts.MaxImages = &maxN
 		}
 		if text, present, err := metaBool(req.Metadata, "text_recognition"); err == nil && present {
 			opts.TextRecognition = &text
@@ -1340,6 +1361,58 @@ func buildSeedream55UpstreamBody(req relaycommon.TaskSubmitReq) upstreamBody {
 		}
 	}
 	return body
+}
+
+func seedreamUpstreamModel(kind string) string {
+	switch kind {
+	case "pro":
+		return "seedream-5-0-pro"
+	case "flash":
+		return "seedream-5-0-flash"
+	case "lite":
+		return "seedream-5-0-lite"
+	default:
+		return "seedream-5-5"
+	}
+}
+
+// seedreamAPIMartSize 把我们的尺寸写成 APIMart 的 size 和 resolution。
+// Pro、Flash 的比例像素表和火山不一致，档位加比例先换成火山宽x高，只填 size。
+// 5.5 和 Lite 把比例填 size、档位填 resolution。像素 size 都原样作为 size。
+// 图层拆分把档位写进 size，都不传时为 auto。
+func seedreamAPIMartSize(kind, modelName string, req relaycommon.TaskSubmitReq, layer bool) (string, string) {
+	if kind == "pro" || kind == "flash" {
+		return seedreamProFlashSize(modelName, req, layer)
+	}
+	return seedream55Size(req, layer && kind == "5.5")
+}
+
+func seedreamProFlashSize(modelName string, req relaycommon.TaskSubmitReq, layer bool) (string, string) {
+	if layer {
+		if req.Resolution != "" {
+			return req.Resolution, ""
+		}
+		return "auto", ""
+	}
+	if req.Size != "" {
+		return req.Size, ""
+	}
+	resolution := req.Resolution
+	if resolution == "" {
+		resolution = "2K"
+	}
+	ratio := req.Ratio
+	if ratio == "" {
+		ratio = "1:1"
+	}
+	lookup := req.Model
+	if seedreamAPIMartKind(lookup) == "" {
+		lookup = modelName
+	}
+	if px, ok := volcengine.SeedreamPixelSize(lookup, resolution, ratio); ok {
+		return px, ""
+	}
+	return ratio, resolution
 }
 
 // seedream55Size 把我们的两种尺寸写法换成 APIMart 的 size 和 resolution。

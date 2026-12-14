@@ -111,6 +111,75 @@ func TestBuildSeedream55UpstreamBody(t *testing.T) {
 	require.False(t, gjson.GetBytes(raw, "background").Exists())
 }
 
+func TestBuildSeedream50UpstreamBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{
+		ChannelMeta:   &relaycommon.ChannelMeta{UpstreamModelName: "seedream-5-0-pro"},
+		TaskRelayInfo: &relaycommon.TaskRelayInfo{},
+	}
+	c.Set("task_request", relaycommon.TaskSubmitReq{
+		Model:      "doubao-seedream-5.0-pro",
+		Prompt:     "猫",
+		Resolution: "2K",
+		Ratio:      "16:9",
+		Metadata: map[string]interface{}{
+			"optimize_prompt_mode": "fast",
+			"guidance_scale":       3,
+		},
+	})
+	reader, err := (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw := readAll(t, reader)
+	require.Equal(t, "seedream-5-0-pro", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "2816x1584", gjson.GetBytes(raw, "size").String())
+	require.False(t, gjson.GetBytes(raw, "resolution").Exists())
+	require.Equal(t, "fast", gjson.GetBytes(raw, "optimize_prompt_options.mode").String())
+	require.False(t, gjson.GetBytes(raw, "guidance_scale").Exists())
+	require.Equal(t, true, gjson.GetBytes(raw, "watermark").Bool())
+
+	c.Set("task_request", relaycommon.TaskSubmitReq{
+		Model:    "doubao-seedream-5.0-flash",
+		Prompt:   "图层",
+		Images:   []string{"https://example.com/poster.png"},
+		Metadata: map[string]interface{}{"layer_decomposition": true},
+	})
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "seedream-5-0-flash", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "auto", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, true, gjson.GetBytes(raw, "layer_decomposition").Bool())
+	require.False(t, gjson.GetBytes(raw, "layer_decomposition_options").Exists())
+
+	c.Set("task_request", relaycommon.TaskSubmitReq{
+		Model:      "doubao-seedream-5.0-lite",
+		Prompt:     "组图",
+		Resolution: "3K",
+		Ratio:      "16:9",
+		N:          4,
+		Size:       "",
+	})
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "seedream-5-0-lite", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "16:9", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "3K", gjson.GetBytes(raw, "resolution").String())
+	require.Equal(t, int64(4), gjson.GetBytes(raw, "n").Int())
+
+	c.Set("task_request", relaycommon.TaskSubmitReq{
+		Model:  "doubao-seedream-5.0-lite",
+		Prompt: "像素",
+		Size:   "2048x2048",
+	})
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "2048x2048", gjson.GetBytes(raw, "size").String())
+	require.False(t, gjson.GetBytes(raw, "resolution").Exists())
+}
+
 func TestParseSeedream55LayerResult(t *testing.T) {
 	body := []byte(`{
 		"code": 200,

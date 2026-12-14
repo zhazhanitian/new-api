@@ -120,8 +120,6 @@ type ImageGenRequest struct {
 	// 仅 doubao-seedream-5-0 支持，可选 "png" / "jpeg"，对应 OpenAI output_format
 	OutputFormat json.RawMessage `json:"output_format,omitempty"`
 	Watermark    *bool           `json:"watermark,omitempty"`
-	// 渠道专属参数，通过 extra_fields 传入
-	GuidanceScale *float64 `json:"guidance_scale,omitempty"`
 	// 组图生成参数：n == 1 时不填（单图），n > 1 时由 adaptor 自动填充
 	SequentialImageGeneration        string                  `json:"sequential_image_generation,omitempty"`
 	SequentialImageGenerationOptions *ImageGenSequentialOpts `json:"sequential_image_generation_options,omitempty"`
@@ -129,7 +127,7 @@ type ImageGenRequest struct {
 	Background                *string                        `json:"background,omitempty"`
 	LayerDecomposition        *bool                          `json:"layer_decomposition,omitempty"`
 	OptimizePromptOptions     *ImageGenOptimizePromptOptions `json:"optimize_prompt_options,omitempty"`
-	LayerDecompositionOptions *ImageGenLayerOptions         `json:"layer_decomposition_options,omitempty"`
+	LayerDecompositionOptions *ImageGenLayerOptions          `json:"layer_decomposition_options,omitempty"`
 }
 
 // ImageGenSequentialOpts 组图生成选项（导出供复用）。
@@ -163,7 +161,7 @@ func ConvertToImageGenRequest(request dto.ImageRequest) (ImageGenRequest, error)
 		Watermark:      request.Watermark,
 	}
 
-	// 将 extra_fields 中的渠道专属参数合并（如 guidance_scale）
+	// 合并 extra_fields 里火山要的字段。guidance_scale 不在请求结构里，会被丢掉。
 	if len(request.ExtraFields) > 0 {
 		_ = json.Unmarshal(request.ExtraFields, &r)
 	}

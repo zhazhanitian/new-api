@@ -23,6 +23,28 @@ func TestConvertSeedream55MapsResolution(t *testing.T) {
 	}
 }
 
+func TestConvertDropsGuidanceScale(t *testing.T) {
+	req := dto.ImageRequest{
+		Model:       "doubao-seedream-5.0-pro",
+		Prompt:      "一只猫",
+		ExtraFields: json.RawMessage(`{"guidance_scale":3,"optimize_prompt_mode":"fast"}`),
+	}
+	got, err := ConvertToImageGenRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "guidance_scale") {
+		t.Fatalf("guidance_scale forwarded: %s", body)
+	}
+	if got.OptimizePromptOptions == nil || got.OptimizePromptOptions.Mode != "fast" {
+		t.Fatalf("optimize mode = %+v", got.OptimizePromptOptions)
+	}
+}
+
 func TestConvertSeedreamLayerUsesTierSize(t *testing.T) {
 	req := dto.ImageRequest{
 		Model:       "doubao-seedream-5-5-261028",
@@ -195,11 +217,6 @@ func TestConvertSeedreamRejectsUnsupportedCombinations(t *testing.T) {
 				return dto.ImageRequest{Model: "doubao-seedream-5-5-261028", Prompt: "猫", N: &n}
 			}(),
 			want: "only generates one image",
-		},
-		{
-			name: "guidance on 5.5",
-			req:  dto.ImageRequest{Model: "doubao-seedream-5.5", Prompt: "猫", ExtraFields: json.RawMessage(`{"guidance_scale":3}`)},
-			want: "guidance_scale",
 		},
 		{
 			name: "pixels too small",

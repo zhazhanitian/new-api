@@ -182,9 +182,6 @@ func validateSeedreamExtra(in seedreamInput, parsed seedreamPublicExtra) error {
 	if (kind == "5.5" || kind == "pro" || kind == "flash") && in.N > 1 {
 		return fmt.Errorf("this model only generates one image")
 	}
-	if kind == "5.5" && extraHasKey(in.Extra, "guidance_scale") {
-		return fmt.Errorf("guidance_scale is not supported for this model")
-	}
 	return nil
 }
 
@@ -341,16 +338,4 @@ func parseWxH(size string) (int, int, bool) {
 		return 0, 0, false
 	}
 	return w, h, true
-}
-
-func extraHasKey(extra json.RawMessage, key string) bool {
-	if len(extra) == 0 || string(extra) == "null" {
-		return false
-	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(extra, &fields) != nil {
-		return false
-	}
-	_, ok := fields[key]
-	return ok
 }

@@ -49,6 +49,11 @@ var seedream40Pixels = map[string]map[string]string{
 	"4K": seedreamWidePixels["4K"],
 }
 
+// SeedreamPixelSize 按火山像素表把档位和比例换成宽x高。对不上表时返回 false。
+func SeedreamPixelSize(model, resolution, ratio string) (string, bool) {
+	return seedreamPixelSize(model, resolution, ratio)
+}
+
 // seedreamPixelSize 把 resolution 和 ratio 映射成上游 size。对不上官方表时返回 false。
 func seedreamPixelSize(model, resolution, ratio string) (string, bool) {
 	table := seedreamPixelTable(model)

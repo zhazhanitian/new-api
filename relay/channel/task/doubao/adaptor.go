@@ -820,7 +820,7 @@ func taskReqToImageReq(req *relaycommon.TaskSubmitReq, info *relaycommon.RelayIn
 		}
 	}
 
-	// Metadata 中的渠道专属参数（guidance_scale 等）→ ExtraFields。
+	// Metadata 中的渠道专属参数 → ExtraFields。guidance_scale 在火山请求里会被丢掉。
 	// 顶层 watermark 已在上面还原，不从 metadata 取。
 	if len(req.Metadata) > 0 {
 		if b, merr := common.Marshal(req.Metadata); merr == nil {
