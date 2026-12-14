@@ -366,6 +366,48 @@ func TestValidateExtras(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestNanoBanana2LiteBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}, TaskRelayInfo: &relaycommon.TaskRelayInfo{}}
+	images := make([]string, 15)
+	for i := range images {
+		images[i] = "https://example.com/ref.png"
+	}
+	req := relaycommon.TaskSubmitReq{
+		Model: "GG-nano-banana-2-lite", Prompt: "mascot", N: 1,
+		Images: images,
+		Metadata: map[string]interface{}{
+			"google_search": true,
+			"nsfw_check":    true,
+		},
+	}
+	require.NoError(t, validateExtras(req))
+	c.Set("task_request", req)
+	info.ChannelMeta.UpstreamModelName = "gemini-3.1-flash-lite-image"
+	reader, err := (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw := readAll(t, reader)
+	require.Equal(t, "gemini-3.1-flash-lite-image", gjson.GetBytes(raw, "model").String())
+	require.Equal(t, "1:1", gjson.GetBytes(raw, "size").String())
+	require.Equal(t, "1K", gjson.GetBytes(raw, "resolution").String())
+	require.Equal(t, int64(1), gjson.GetBytes(raw, "n").Int())
+	require.Equal(t, int64(14), gjson.GetBytes(raw, "image_urls.#").Int())
+	require.False(t, gjson.GetBytes(raw, "google_search").Exists())
+	require.False(t, gjson.GetBytes(raw, "nsfw_check").Exists())
+
+	auto := relaycommon.TaskSubmitReq{Model: "gemini-3.1-flash-lite-image", Prompt: "cat", Ratio: "16:9"}
+	require.NoError(t, validateExtras(auto))
+	c.Set("task_request", auto)
+	reader, err = (&TaskAdaptor{}).BuildRequestBody(c, info)
+	require.NoError(t, err)
+	raw = readAll(t, reader)
+	require.Equal(t, "16:9", gjson.GetBytes(raw, "size").String())
+
+	formatted := relaycommon.TaskSubmitReq{Model: "GG-nano-banana-2-lite", Prompt: "cat", OutputFormat: "png"}
+	require.Error(t, validateExtras(formatted))
+}
+
 func TestNanoBanana21Body(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())

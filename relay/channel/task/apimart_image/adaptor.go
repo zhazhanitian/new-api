@@ -47,6 +47,8 @@ var ModelList = []string{
 	"GG-3.1-flash-image",
 	"gemini-3.1-flash-image",
 	"gemini-3.1-flash-image-preview-official",
+	"gemini-3.1-flash-lite-image",
+	"GG-nano-banana-2-lite",
 }
 
 // TaskAdaptor 把四字段图片请求转成 APIMart 的异步生图任务。
@@ -235,6 +237,8 @@ func buildUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstream
 		return buildNanoBanana3UpstreamBody(modelName, req)
 	case isNanoBanana21(modelName):
 		return buildNanoBanana21UpstreamBody(modelName, req)
+	case isNanoBanana2Lite(modelName):
+		return buildNanoBanana2LiteUpstreamBody(modelName, req)
 	case isGemini3ProImage(modelName):
 		return buildGemini3ProUpstreamBody(modelName, req)
 	case isGemini31FlashImage(modelName):
@@ -730,6 +734,30 @@ func buildGemini3ProUpstreamBody(modelName string, req relaycommon.TaskSubmitReq
 	}
 }
 
+func isNanoBanana2Lite(modelName string) bool {
+	switch strings.TrimSpace(modelName) {
+	case "GG-nano-banana-2-lite", "gemini-3.1-flash-lite-image":
+		return true
+	default:
+		return false
+	}
+}
+
+func buildNanoBanana2LiteUpstreamBody(modelName string, req relaycommon.TaskSubmitReq) upstreamBody {
+	size := req.Ratio
+	if size == "" {
+		size = "1:1"
+	}
+	return upstreamBody{
+		Model:      modelName,
+		Prompt:     req.Prompt,
+		N:          1,
+		Size:       size,
+		Resolution: "1K",
+		ImageURLs:  limitImages(modelName, req.Images),
+	}
+}
+
 func isNanoBanana21(modelName string) bool {
 	switch strings.TrimSpace(modelName) {
 	case "gemini-nano-banana-2.1", "GG-nano-banana-2.1":
@@ -1037,6 +1065,11 @@ func validateExtras(req relaycommon.TaskSubmitReq) error {
 	case isNanoBanana3(req.Model):
 		return validateNanoBanana3Extras(req)
 	case isNanoBanana21(req.Model):
+		if strings.TrimSpace(req.OutputFormat) != "" {
+			return fmt.Errorf("output_format is not supported")
+		}
+		return nil
+	case isNanoBanana2Lite(req.Model):
 		if strings.TrimSpace(req.OutputFormat) != "" {
 			return fmt.Errorf("output_format is not supported")
 		}

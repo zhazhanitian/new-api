@@ -297,6 +297,30 @@ func TestNormalizeImageFields(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:  "nano banana 2 lite defaults",
+			model: "GG-nano-banana-2-lite",
+			in:    ImageFields{Ratio: "auto"},
+			want:  ImageFields{Ratio: "auto"},
+		},
+		{
+			name:    "nano banana 2 lite rejects 2k",
+			model:   "gemini-3.1-flash-lite-image",
+			in:      ImageFields{Resolution: "2K"},
+			wantErr: true,
+		},
+		{
+			name:    "nano banana 2 lite rejects extreme ratio",
+			model:   "GG-nano-banana-2-lite",
+			in:      ImageFields{Ratio: "8:1"},
+			wantErr: true,
+		},
+		{
+			name:    "nano banana 2 lite rejects n",
+			model:   "GG-nano-banana-2-lite",
+			in:      ImageFields{N: 2},
+			wantErr: true,
+		},
+		{
 			name:  "mai ratio and resolution",
 			model: "mai-image-2.6",
 			in:    ImageFields{Resolution: "2k", Ratio: "16:9"},
