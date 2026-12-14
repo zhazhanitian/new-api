@@ -93,11 +93,7 @@ func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, erro
 		return a.baseURL + gptImageTaskPath, nil
 	}
 	if a.klingModel != "" {
-		path := klingTextPath
-		if a.klingImage {
-			path = klingImagePath
-		}
-		return a.baseURL + path, nil
+		return a.baseURL + klingSubmitPath(a.klingModel, a.klingImage), nil
 	}
 	if a.wanModel != "" || a.minimaxModel != "" || dashScopeUpstreamModel(info) != "" || miniMaxUpstreamModel(info) != "" {
 		return a.baseURL + wanTaskPath, nil

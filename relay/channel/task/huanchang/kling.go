@@ -21,10 +21,31 @@ import (
 )
 
 const (
-	klingTextPath  = "/kling/v3/text-to-video"
-	klingImagePath = "/kling/v3/image-to-video"
-	klingQueryPath = "/kling/tasks"
+	klingTextPath   = "/kling/v3/text-to-video"
+	klingImagePath  = "/kling/v3/image-to-video"
+	klingTurboText  = "/kling/turbo/text-to-video"
+	klingTurboImage = "/kling/turbo/image-to-video"
+	klingOmniPath   = "/kling/omni"
+	klingQueryPath  = "/kling/tasks"
 )
+
+// klingSubmitPath 按欢畅新版协议选择创建地址。model 必须和路径一致。
+func klingSubmitPath(model string, image bool) string {
+	switch model {
+	case "kling-video-v3-turbo":
+		if image {
+			return klingTurboImage
+		}
+		return klingTurboText
+	case "kling-video-v3-omni":
+		return klingOmniPath
+	default:
+		if image {
+			return klingImagePath
+		}
+		return klingTextPath
+	}
+}
 
 // 对外名沿用腾讯渠道：kling-video-3.0 / 3.0-omni / 3.0-turbo。
 // 欢畅新版协议的模型名是 kling-video-v3 / v3-omni / v3-turbo。

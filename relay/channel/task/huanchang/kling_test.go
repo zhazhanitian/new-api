@@ -82,6 +82,33 @@ func TestBuildKlingFirstFrameDropsRatioAndUsesImagePath(t *testing.T) {
 	require.Equal(t, "https://api-aigc.fzyinghe.com/kling/v3/image-to-video", got)
 }
 
+func TestKlingSubmitPathByModel(t *testing.T) {
+	base := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{
+		ChannelBaseUrl: "https://api-aigc.fzyinghe.com",
+	}}
+	cases := []struct {
+		model string
+		image bool
+		path  string
+	}{
+		{"kling-video-v3", false, "/kling/v3/text-to-video"},
+		{"kling-video-v3", true, "/kling/v3/image-to-video"},
+		{"kling-video-v3-turbo", false, "/kling/turbo/text-to-video"},
+		{"kling-video-v3-turbo", true, "/kling/turbo/image-to-video"},
+		{"kling-video-v3-omni", false, "/kling/omni"},
+		{"kling-video-v3-omni", true, "/kling/omni"},
+	}
+	for _, item := range cases {
+		a := &TaskAdaptor{}
+		a.Init(base)
+		a.klingModel = item.model
+		a.klingImage = item.image
+		got, err := a.BuildRequestURL(base)
+		require.NoError(t, err)
+		require.Equal(t, "https://api-aigc.fzyinghe.com"+item.path, got)
+	}
+}
+
 func TestBuildKlingOmniReferenceVideo(t *testing.T) {
 	body, err := buildKlingRequest(relaycommon.TaskSubmitReq{
 		Prompt: "按参考视频的动作",
