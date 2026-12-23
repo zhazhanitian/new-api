@@ -20,6 +20,7 @@ func SetRouter(router *gin.Engine, assets ThemeAssets) {
 	Set3DRouter(router)
 	SetMusicRouter(router)
 	SetPortraitRouter(router)
+	SetDoubaoVoiceRouter(router)
 	frontendBaseUrl := os.Getenv("FRONTEND_BASE_URL")
 	if common.IsMasterNode && frontendBaseUrl != "" {
 		frontendBaseUrl = ""

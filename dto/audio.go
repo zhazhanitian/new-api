@@ -12,6 +12,8 @@ import (
 type AudioRequest struct {
 	Model          string          `json:"model"`
 	Input          string          `json:"input"`
+	Text           string          `json:"text,omitempty"`
+	SSML           string          `json:"ssml,omitempty"`
 	Voice          string          `json:"voice"`
 	Instructions   string          `json:"instructions,omitempty"`
 	ResponseFormat string          `json:"response_format,omitempty"`
@@ -32,13 +34,28 @@ type AudioRequest struct {
 
 func (r *AudioRequest) GetTokenCountMeta() *types.TokenCountMeta {
 	meta := &types.TokenCountMeta{
-		CombineText: r.Input,
+		CombineText: r.BillableText(),
 		TokenType:   types.TokenTypeTextNumber,
 	}
 	if strings.Contains(r.Model, "gpt") {
 		meta.TokenType = types.TokenTypeTokenizer
 	}
 	return meta
+}
+
+// BillableText returns the text that speech billing should count.
+// Doubao TTS bills the official text field, or ssml when text is empty.
+func (r *AudioRequest) BillableText() string {
+	if r == nil {
+		return ""
+	}
+	if strings.Contains(r.Model, "doubao-seed-tts-3.0") {
+		if strings.TrimSpace(r.Text) != "" {
+			return r.Text
+		}
+		return r.SSML
+	}
+	return r.Input
 }
 
 func (r *AudioRequest) IsStream(c *gin.Context) bool {

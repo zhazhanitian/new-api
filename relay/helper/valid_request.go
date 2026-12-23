@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,10 +57,20 @@ func GetAndValidateRequest(c *gin.Context, format types.RelayFormat) (request dt
 }
 
 func GetAndValidAudioRequest(c *gin.Context, relayMode int) (*dto.AudioRequest, error) {
-	audioRequest := &dto.AudioRequest{}
-	err := common.UnmarshalBodyReusable(c, audioRequest)
+	var wire struct {
+		dto.AudioRequest
+		Instructions json.RawMessage `json:"instructions"`
+	}
+	err := common.UnmarshalBodyReusable(c, &wire)
 	if err != nil {
 		return nil, err
+	}
+	audioRequest := &wire.AudioRequest
+	if len(bytes.TrimSpace(wire.Instructions)) > 0 && string(bytes.TrimSpace(wire.Instructions)) != "null" {
+		var text string
+		if unmarshalErr := json.Unmarshal(wire.Instructions, &text); unmarshalErr == nil {
+			audioRequest.Instructions = text
+		}
 	}
 	switch relayMode {
 	case relayconstant.RelayModeAudioSpeech:

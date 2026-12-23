@@ -641,6 +641,13 @@ export function ChannelMutateDrawer({
       }
     }
 
+    if (currentType === 65) {
+      const currentBaseUrlValue = form.getValues('base_url')
+      if (!currentBaseUrlValue || currentBaseUrlValue === '') {
+        form.setValue('base_url', 'https://voice.cn-beijing.volces.com')
+      }
+    }
+
     // Type 18 (Xunfei) - set default other (version)
     if (currentType === 18) {
       const currentOther = form.getValues('other')
