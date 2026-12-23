@@ -87,6 +87,8 @@ func ChannelType2APIType(channelType int) (int, bool) {
 		apiType = constant.APITypeSora
 	case constant.ChannelTypeJoyAgent:
 		apiType = constant.APITypeJoyAgent
+	case constant.ChannelTypeDoubaoVoice:
+		apiType = constant.APITypeDoubaoVoice
 	}
 	if apiType == -1 {
 		return constant.APITypeOpenAI, false

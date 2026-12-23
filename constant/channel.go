@@ -62,6 +62,7 @@ const (
 	ChannelTypeAPIMartImage     = 62
 	ChannelTypeAPIMartFlowMusic = 63
 	ChannelTypeHuanchangVideo   = 64
+	ChannelTypeDoubaoVoice      = 65
 	ChannelTypeDummy            // this one is only for count, do not add any channel after this
 
 )
@@ -132,6 +133,7 @@ var ChannelBaseURLs = []string{
 	"https://apib.ai",                           //62 APIMart image
 	"https://apib.ai",                           //63 APIMart flow music
 	"https://api-aigc.fzyinghe.com",             //64 Huanchang video
+	"https://voice.cn-beijing.volces.com",       //65 Doubao voice
 }
 
 var ChannelTypeNames = map[int]string{
@@ -196,6 +198,7 @@ var ChannelTypeNames = map[int]string{
 	ChannelTypeAPIMartImage:     "APIMartImage",
 	ChannelTypeAPIMartFlowMusic: "APIMartFlowMusic",
 	ChannelTypeHuanchangVideo:   "HuanchangVideo",
+	ChannelTypeDoubaoVoice:      "DoubaoVoice",
 }
 
 func GetChannelTypeName(channelType int) string {

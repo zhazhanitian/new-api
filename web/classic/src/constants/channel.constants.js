@@ -224,6 +224,11 @@ export const CHANNEL_OPTIONS = [
     color: 'blue',
     label: '欢畅视频',
   },
+  {
+    value: 65,
+    color: 'blue',
+    label: '豆包语音',
+  },
 ];
 
 // Channel types that support upstream model list fetching in UI.

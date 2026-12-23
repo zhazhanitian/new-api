@@ -102,6 +102,7 @@ export function getChannelTypeIcon(type: number): string {
     54: 'Doubao', // DoubaoVideo
     61: 'Doubao', // ZhongJiVideo, same upstream family
     64: 'Doubao', // Huanchang video, same request family
+    65: 'Doubao', // Doubao voice
     56: 'Replicate', // Replicate
     58: 'Tencent', // TencentVOD
     59: 'Qwen',   // JoyAgent (Alibaba-backed)
