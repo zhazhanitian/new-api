@@ -5,7 +5,6 @@ import "github.com/QuantumNous/new-api/constant"
 // EndpointInfo 描述单个端点的默认请求信息
 // path: 上游路径
 // method: HTTP 请求方式，例如 POST/GET
-// 目前均为 POST，后续可扩展
 //
 // json 标签用于直接序列化到 API 输出
 // 例如：{"path":"/v1/chat/completions","method":"POST"}
@@ -27,6 +26,9 @@ var defaultEndpointInfoMap = map[constant.EndpointType]EndpointInfo{
 	constant.EndpointTypeImageTask:             {Path: "/v2/image-tasks", Method: "POST"},
 	constant.EndpointTypeEmbeddings:            {Path: "/v1/embeddings", Method: "POST"},
 	constant.EndpointTypeOpenAIVideo:           {Path: "/v1/video/generations", Method: "POST"},
+	constant.EndpointTypeAudioSpeech:           {Path: "/v1/audio/speech", Method: "POST"},
+	constant.EndpointTypeAudioVoices:           {Path: "/v1/audio/voices", Method: "GET"},
+	constant.EndpointTypeAudioVoiceClone:       {Path: "/v1/audio/voices/clone", Method: "POST"},
 }
 
 // GetDefaultEndpointInfo 返回指定端点类型的默认信息以及是否存在

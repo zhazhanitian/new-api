@@ -28,3 +28,24 @@ func TestBillableTextUsesOfficialDoubaoFields(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestDoubaoTTSBillableCharsMatchesOfficialExamples(t *testing.T) {
+	cases := []struct {
+		text string
+		want int
+	}{
+		{"你好，world!", 11},
+		{"日本のアニメ", 8},
+		{"你好", 4},
+		{"world", 5},
+		{"αβγ", 3},
+		{"123", 3},
+		{" \n", 2},
+		{"<speak>你好</speak>", 19},
+	}
+	for _, tc := range cases {
+		if got := DoubaoTTSBillableChars(tc.text); got != tc.want {
+			t.Fatalf("%q: got %d want %d", tc.text, got, tc.want)
+		}
+	}
+}

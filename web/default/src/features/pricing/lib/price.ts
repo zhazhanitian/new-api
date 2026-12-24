@@ -208,6 +208,45 @@ export function formatPriceTiers(
     })
 }
 
+export function isCharacterBilledModel(model: PricingModel): boolean {
+  return (
+    typeof model.model_name === 'string' &&
+    model.model_name.includes('doubao-seed-tts-3.0')
+  )
+}
+
+export function formatCharacterPrice(
+  model: PricingModel,
+  showWithRecharge = false,
+  priceRate = 1,
+  usdExchangeRate = 1,
+  group?: string,
+  groupRatioMap?: Record<string, number>
+): string {
+  const enableGroups = Array.isArray(model.enable_groups)
+    ? model.enable_groups
+    : []
+  const groupRatio = groupRatioMap || model.group_ratio || {}
+  const ratio =
+    group && groupRatio[group] !== undefined
+      ? groupRatio[group]
+      : getMinGroupRatio(enableGroups, groupRatio)
+
+  let priceInUSD = (model.model_ratio * 2 * ratio) / 100
+  priceInUSD = applyRechargeRate(
+    priceInUSD,
+    showWithRecharge,
+    priceRate,
+    usdExchangeRate
+  )
+
+  return formatCurrencyFromUSD(priceInUSD, {
+    digitsLarge: 4,
+    digitsSmall: 6,
+    abbreviate: false,
+  })
+}
+
 /**
  * Format token-based price for display
  */

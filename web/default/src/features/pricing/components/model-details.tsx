@@ -62,9 +62,11 @@ import { parseTags } from '../lib/filters'
 import { getAvailableGroups, isTokenBasedModel } from '../lib/model-helpers'
 import { inferModelMetadata } from '../lib/model-metadata'
 import {
+  formatCharacterPrice,
   formatFixedPrice,
   formatGroupPrice,
   formatPriceTiers,
+  isCharacterBilledModel,
 } from '../lib/price'
 import type {
   Modality,
@@ -479,6 +481,30 @@ function PriceSection(props: {
     )
   }
 
+  if (isCharacterBilledModel(props.model)) {
+    return (
+      <section>
+        <SectionTitle>{t('Base Price')}</SectionTitle>
+        <div className='flex items-baseline justify-between'>
+          <span className='text-muted-foreground text-sm'>{t('Price')}</span>
+          <span className='text-foreground font-mono text-sm font-semibold tabular-nums'>
+            {formatCharacterPrice(
+              props.model,
+              props.showRechargePrice,
+              props.priceRate,
+              props.usdExchangeRate,
+              baseGroupKey,
+              baseGroupRatioMap
+            )}
+            <span className='text-muted-foreground/40 ml-1 text-xs font-normal'>
+              / {t('10K characters')}
+            </span>
+          </span>
+        </div>
+      </section>
+    )
+  }
+
   if (!isTokenBased) {
     return (
       <section>
@@ -881,7 +907,11 @@ function GroupPricingSection(props: {
             <TableRow className='hover:bg-transparent'>
               <TableHead className={thClass}>{t('Group')}</TableHead>
               <TableHead className={thClass}>{t('Ratio')}</TableHead>
-              {isTokenBased ? (
+              {isCharacterBilledModel(props.model) ? (
+                <TableHead className={`${thClass} text-right`}>
+                  {t('Price')}
+                </TableHead>
+              ) : isTokenBased ? (
                 <>
                   <TableHead className={`${thClass} text-right`}>
                     {t('Input')}
@@ -916,7 +946,18 @@ function GroupPricingSection(props: {
                   <TableCell className='text-muted-foreground py-2.5 font-mono text-xs'>
                     {ratio}x
                   </TableCell>
-                  {isTokenBased ? (
+                  {isCharacterBilledModel(props.model) ? (
+                    <TableCell className='py-2.5 text-right font-mono'>
+                      {formatCharacterPrice(
+                        props.model,
+                        showRechargePrice,
+                        props.priceRate,
+                        props.usdExchangeRate,
+                        group,
+                        props.groupRatio
+                      )}
+                    </TableCell>
+                  ) : isTokenBased ? (
                     <>
                       <TableCell className='py-2.5 text-right font-mono'>
                         {formatGroupPrice(
@@ -977,11 +1018,15 @@ function GroupPricingSection(props: {
             })}
           </TableBody>
         </Table>
-        {isTokenBased && (
+        {isCharacterBilledModel(props.model) ? (
+          <p className='text-muted-foreground/40 mt-1.5 px-4 text-[10px] sm:px-0'>
+            {t('Prices shown per')} {t('10K characters')}
+          </p>
+        ) : isTokenBased ? (
           <p className='text-muted-foreground/40 mt-1.5 px-4 text-[10px] sm:px-0'>
             {t('Prices shown per')} {tokenUnitLabel} tokens
           </p>
-        )}
+        ) : null}
       </div>
     </section>
   )

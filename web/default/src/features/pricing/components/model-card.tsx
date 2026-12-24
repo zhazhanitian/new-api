@@ -30,7 +30,13 @@ import {
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
 import { isTokenBasedModel } from '../lib/model-helpers'
-import { formatPrice, formatPriceTiers, formatRequestPrice } from '../lib/price'
+import {
+  formatCharacterPrice,
+  formatPrice,
+  formatPriceTiers,
+  formatRequestPrice,
+  isCharacterBilledModel,
+} from '../lib/price'
 import type { PricingModel, TokenUnit } from '../types'
 import { ModelPerfBadge, type ModelPerfBadgeData } from './model-perf-badge'
 
@@ -138,6 +144,19 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                     {t('Dynamic Pricing')}
                   </span>
                 )
+              ) : isCharacterBilledModel(props.model) ? (
+                <span className='text-muted-foreground whitespace-nowrap'>
+                  {t('Price')}{' '}
+                  <span className='text-foreground font-mono font-semibold'>
+                    {formatCharacterPrice(
+                      props.model,
+                      showRechargePrice,
+                      priceRate,
+                      usdExchangeRate
+                    )}
+                  </span>
+                  /{t('10K characters')}
+                </span>
               ) : isTokenBased ? (
                 (() => {
                   const priceTiers = formatPriceTiers(
