@@ -35,9 +35,11 @@ import {
 import { parseTags } from '../lib/filters'
 import { isTokenBasedModel } from '../lib/model-helpers'
 import {
+  formatCharacterPrice,
   formatPrice,
   formatPriceTiers,
   formatRequestPrice,
+  isCharacterBilledModel,
   stripTrailingZeros,
 } from '../lib/price'
 import type { PricingModel, TokenUnit } from '../types'
@@ -212,6 +214,25 @@ export function usePricingColumns(
                   ` · ${t('{{count}} tiers', {
                     count: dynamicSummary.tierCount,
                   })}`}
+              </div>
+            </div>
+          )
+        }
+
+        if (isCharacterBilledModel(model)) {
+          const price = stripTrailingZeros(
+            formatCharacterPrice(
+              model,
+              showRechargePrice,
+              priceRate,
+              usdExchangeRate
+            )
+          )
+          return (
+            <div className='min-w-[140px]'>
+              <span className='font-mono text-sm tabular-nums'>{price}</span>
+              <div className='text-muted-foreground/50 text-[10px]'>
+                / {t('10K characters')}
               </div>
             </div>
           )

@@ -220,7 +220,11 @@ func EstimateRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *rela
 	tkm := 0
 
 	if meta.TokenType == types.TokenTypeTextNumber {
-		tkm += utf8.RuneCountInString(meta.CombineText)
+		if dto.IsDoubaoTTS30(model) || (info != nil && dto.IsDoubaoTTS30(info.OriginModelName)) {
+			tkm += dto.DoubaoTTSBillableChars(meta.CombineText)
+		} else {
+			tkm += utf8.RuneCountInString(meta.CombineText)
+		}
 	} else {
 		tkm += CountTextToken(meta.CombineText, model)
 	}

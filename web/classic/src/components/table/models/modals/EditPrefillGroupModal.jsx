@@ -51,6 +51,9 @@ const ENDPOINT_TEMPLATE = {
   'image-task': { path: '/v2/image-tasks', method: 'POST' },
   'openai-video': { path: '/v1/video/generations', method: 'POST' },
   '3d-generation': { path: '/v1/3d/generations', method: 'POST' },
+  'audio-speech': { path: '/v1/audio/speech', method: 'POST' },
+  'audio-voices': { path: '/v1/audio/voices', method: 'GET' },
+  'audio-voice-clone': { path: '/v1/audio/voices/clone', method: 'POST' },
 };
 
 const EditPrefillGroupModal = ({

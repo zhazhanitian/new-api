@@ -660,6 +660,41 @@ export const calculateModelPrice = ({
     // 按量计费
     const isTokensDisplay = quotaDisplayType === 'TOKENS';
     const inputRatioPriceUSD = record.model_ratio * 2 * usedGroupRatio;
+    const isCharacterBilling =
+      typeof record.model_name === 'string' &&
+      record.model_name.includes('doubao-seed-tts-3.0');
+
+    if (isCharacterBilling) {
+      let symbol = '$';
+      if (currency === 'CNY') {
+        symbol = '¥';
+      } else if (currency === 'CUSTOM') {
+        try {
+          const statusStr = localStorage.getItem('status');
+          if (statusStr) {
+            const s = JSON.parse(statusStr);
+            symbol = s?.custom_currency_symbol || '¤';
+          } else {
+            symbol = '¤';
+          }
+        } catch (e) {
+          symbol = '¤';
+        }
+      }
+
+      const rawDisplayPrice = displayPrice(inputRatioPriceUSD / 100);
+      const numericPrice = parseFloat(
+        rawDisplayPrice.replace(/[^0-9.]/g, ''),
+      );
+      return {
+        characterPrice: `${symbol}${numericPrice.toFixed(precision)}`,
+        isCharacterBilling: true,
+        isPerToken: false,
+        isTokensDisplay: false,
+        usedGroup,
+        usedGroupRatio,
+      };
+    }
     const unitDivisor = tokenUnit === 'K' ? 1000 : 1;
     const unitLabel = tokenUnit === 'K' ? 'K' : 'M';
     const hasRatioValue = (value) =>
@@ -796,6 +831,17 @@ export const getModelPriceItems = (
         value: '',
         suffix: '',
         isDynamic: true,
+      },
+    ];
+  }
+
+  if (priceData.isCharacterBilling) {
+    return [
+      {
+        key: 'character',
+        label: t('价格'),
+        value: priceData.characterPrice,
+        suffix: ` / ${t('万字符')}`,
       },
     ];
   }

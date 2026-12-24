@@ -3,6 +3,7 @@ package dto
 import (
 	"encoding/json"
 	"strings"
+	"unicode"
 
 	"github.com/QuantumNous/new-api/types"
 
@@ -49,13 +50,31 @@ func (r *AudioRequest) BillableText() string {
 	if r == nil {
 		return ""
 	}
-	if strings.Contains(r.Model, "doubao-seed-tts-3.0") {
+	if IsDoubaoTTS30(r.Model) {
 		if strings.TrimSpace(r.Text) != "" {
 			return r.Text
 		}
 		return r.SSML
 	}
 	return r.Input
+}
+
+// DoubaoTTSBillableChars counts Seed TTS 3.0 billing characters.
+// Han characters, including Japanese kanji, count as 2. Every other rune counts as 1.
+func DoubaoTTSBillableChars(text string) int {
+	n := 0
+	for _, r := range text {
+		if unicode.Is(unicode.Han, r) {
+			n += 2
+			continue
+		}
+		n++
+	}
+	return n
+}
+
+func IsDoubaoTTS30(model string) bool {
+	return strings.Contains(model, "doubao-seed-tts-3.0")
 }
 
 func (r *AudioRequest) IsStream(c *gin.Context) bool {

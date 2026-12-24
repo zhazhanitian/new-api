@@ -383,10 +383,11 @@ var modelRatioMap = types.NewRWMap[string, float64]()
 var completionRatioMap = types.NewRWMap[string, float64]()
 
 var defaultCompletionRatio = map[string]float64{
-	"gpt-4-gizmo-*":  2,
-	"gpt-4o-gizmo-*": 3,
-	"gpt-4-all":      2,
-	"gpt-image-1":    8,
+	"gpt-4-gizmo-*":       2,
+	"gpt-4o-gizmo-*":      3,
+	"gpt-4-all":           2,
+	"gpt-image-1":         8,
+	"doubao-seed-tts-3.0": 0,
 }
 
 // InitRatioSettings initializes all model related settings maps
@@ -553,6 +554,9 @@ func GetCompletionRatioInfo(name string) CompletionRatioInfo {
 }
 
 func getHardcodedCompletionModelRatio(name string) (float64, bool) {
+	if strings.Contains(name, "doubao-seed-tts-3.0") {
+		return 0, true
+	}
 
 	isReservedModel := strings.HasSuffix(name, "-all") || strings.HasSuffix(name, "-gizmo-*")
 	if isReservedModel {
