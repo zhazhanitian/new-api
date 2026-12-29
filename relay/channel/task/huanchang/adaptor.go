@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/relay/channel"
+	hcimage "github.com/QuantumNous/new-api/relay/channel/huanchang"
 	"github.com/QuantumNous/new-api/relay/channel/task/doubao"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
@@ -37,11 +38,14 @@ var ModelList = []string{
 	"kling-video-3.0",
 	"kling-video-3.0-omni",
 	"kling-video-3.0-turbo",
+	"doubao-seedream-5.5",
+	"doubao-seedream-5.0-pro",
+	"doubao-seedream-5.0-flash",
 }
 
 type TaskAdaptor struct {
 	doubao.TaskAdaptor
-	baseURL      string
+	baseURL       string
 	wanModel      string
 	minimaxModel  string
 	klingModel    string
@@ -65,6 +69,9 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 		return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
 	}
 	originalModel := c.GetString("original_model")
+	if _, ok := a.seedreamUpstreamModel(info, seedreamCandidates(info, req.Model, originalModel)...); ok {
+		return a.validateSeedreamTask(c, info, req)
+	}
 	if gptImageUpstreamID(req.Model) != "" || gptImageUpstreamID(originalModel) != "" || gptImageIDFromInfo(info) != "" {
 		return a.validateGptImage(c, info, req)
 	}
@@ -89,6 +96,13 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 }
 
 func (a *TaskAdaptor) BuildRequestURL(info *relaycommon.RelayInfo) (string, error) {
+	if _, ok := a.seedreamUpstreamModel(info); ok {
+		baseURL := a.baseURL
+		if info != nil && info.ChannelBaseUrl != "" {
+			baseURL = info.ChannelBaseUrl
+		}
+		return hcimage.SeedreamRequestURL(baseURL), nil
+	}
 	if a.gptImageModel != "" || gptImageIDFromInfo(info) != "" {
 		return a.baseURL + gptImageTaskPath, nil
 	}
@@ -159,6 +173,9 @@ func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *rela
 }
 
 func (a *TaskAdaptor) EstimateBilling(c *gin.Context, info *relaycommon.RelayInfo) map[string]float64 {
+	if _, ok := a.seedreamUpstreamModel(info); ok {
+		return nil
+	}
 	if gptImageIDFromInfo(info) != "" {
 		return nil
 	}
@@ -194,6 +211,14 @@ func (a *TaskAdaptor) FetchTask(baseUrl, key string, body map[string]any, proxy 
 	taskID, ok := body["task_id"].(string)
 	if !ok {
 		return nil, fmt.Errorf("invalid task_id")
+	}
+
+	// 本地后台 goroutine 执行的 Seedream 任务没有上游 task ID，GetUpstreamTaskID 会回退成 task_ 公开号。
+	// 这里直接返回错误，阻止 15 秒轮询器拿公开号去请求上游或改写本地任务状态。
+	if strings.HasPrefix(taskID, "task_") {
+		if _, isSeedream := hcimage.SeedreamModelFromBase(baseUrl, stringField(body, "model"), stringField(body, "req_key")); isSeedream {
+			return nil, fmt.Errorf("huanchang seedream task %s is a local background task", taskID)
+		}
 	}
 
 	path := taskPath

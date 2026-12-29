@@ -16,10 +16,12 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/sjson"
 )
 
 const syncImageRecordKey = "sync_image_record"
 const syncImageClientResponseKey = "sync_image_client_response"
+const rawSyncImageClientResponseKey = "raw_sync_image_client_response"
 
 type syncImageRecord struct {
 	UpstreamBody []byte
@@ -35,11 +37,34 @@ func KeepSyncImageClientResponse(c *gin.Context, imageResponse *dto.ImageRespons
 	c.Set(syncImageClientResponseKey, imageResponse)
 }
 
+// KeepRawSyncImageClientResponse 暂存上游原始同步生图 JSON，保留 DTO 未声明的字段（如 model、generated_images）。
+func KeepRawSyncImageClientResponse(c *gin.Context, raw []byte) {
+	if c == nil || len(raw) == 0 {
+		return
+	}
+	c.Set(rawSyncImageClientResponseKey, append([]byte(nil), raw...))
+}
+
 // WriteSyncImageClientResponse 在结算后把实扣金额写入响应并返回给客户端。
 // 没有暂存响应时不做任何事，其它渠道仍由各自的 DoResponse 写出。
 func WriteSyncImageClientResponse(c *gin.Context, quota int) bool {
 	if c == nil {
 		return false
+	}
+	if cached, ok := c.Get(rawSyncImageClientResponseKey); ok {
+		if rawBytes, ok := cached.([]byte); ok && len(rawBytes) > 0 {
+			usd := float64(quota) / common.QuotaPerUnit
+			amount := fmt.Sprintf("%.6f", usd*operation_setting.USDExchangeRate)
+			body, err := sjson.SetBytes(rawBytes, "amount", amount)
+			if err != nil {
+				logger.LogWarn(c, "WriteSyncImageClientResponse raw: "+err.Error())
+			} else {
+				c.Writer.Header().Set("Content-Type", "application/json")
+				c.Writer.WriteHeader(http.StatusOK)
+				_, _ = c.Writer.Write(body)
+				return true
+			}
+		}
 	}
 	raw, ok := c.Get(syncImageClientResponseKey)
 	if !ok {

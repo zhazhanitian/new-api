@@ -411,6 +411,32 @@ func recalcQuotaFromRatios(info *relaycommon.RelayInfo, ratios map[string]float6
 	return int(result)
 }
 
+func backgroundTaskHasBillingExpr(task *model.Task) bool {
+	return task != nil && task.PrivateData.BillingContext != nil && strings.TrimSpace(task.PrivateData.BillingContext.BillingExpr) != ""
+}
+
+func backgroundLayerDecomposition(info *relaycommon.RelayInfo) bool {
+	if info == nil {
+		return false
+	}
+	if info.BackgroundTaskReq != nil && info.BackgroundTaskReq.Metadata != nil {
+		if layer, ok := info.BackgroundTaskReq.Metadata["layer_decomposition"].(bool); ok && layer {
+			return true
+		}
+	}
+	if len(info.UserRequestBody) > 0 {
+		var body struct {
+			ExtraFields struct {
+				Layer *bool `json:"layer_decomposition"`
+			} `json:"extra_fields"`
+		}
+		if err := common.Unmarshal(info.UserRequestBody, &body); err == nil && body.ExtraFields.Layer != nil && *body.ExtraFields.Layer {
+			return true
+		}
+	}
+	return false
+}
+
 // RunBackgroundTask executes a synchronous upstream image API call inside a
 // background goroutine. It updates the task status in the DB and handles
 // billing refund on failure. It MUST NOT use the gin.Context for HTTP writes.
@@ -455,8 +481,8 @@ func RunBackgroundTask(task *model.Task, adaptor channel.BackgroundTaskAdaptor, 
 	// ── 差额结算（与轮询路径 settleTaskBillingOnComplete 对齐）──────────────────
 	//
 	// 规则：
-	//   1. token 计费模型（hasRatioSetting）→ 按实际 TotalTokens 重算
-	//   2. 固定价/按次计费模型（PerCallBilling）→ 按实际生成图片数占预估图片数的比例退款
+	//   1. token 计费模型（hasRatioSetting，且未冻结 BillingExpr）→ 按实际 TotalTokens 重算
+	//   2. 多图（n > 1）非拆层任务且未按 token 重算 → 按实际生成图片数占预估图片数的比例补差
 	//      背景：sequential_image_generation=auto 模式，上游可能生成少于 n 张图，
 	//             预扣是按 n 张估算的，需要按实际生成数补差。
 	//   3. 无调整 → 保持预扣额度不变
@@ -468,8 +494,9 @@ func RunBackgroundTask(task *model.Task, adaptor channel.BackgroundTaskAdaptor, 
 		if jsonErr := json.Unmarshal(rawBody, &imgResp); jsonErr == nil {
 			settled := false
 
-			// 优先：token 计费模型，按实际 TotalTokens 重算（内部自动跳过非 ratio 模型）
-			if imgResp.Usage != nil && imgResp.Usage.TotalTokens > 0 {
+			// 优先：token 计费模型，按实际 TotalTokens 重算（内部自动跳过非 ratio 模型）。
+			// 已冻结阶梯表达式（BillingExpr 非空）的任务按表达式计费，不走 ModelRatio 重算。
+			if imgResp.Usage != nil && imgResp.Usage.TotalTokens > 0 && !backgroundTaskHasBillingExpr(task) {
 				beforeQuota := task.Quota
 				service.RecalculateTaskQuotaByTokens(ctx, task, imgResp.Usage.TotalTokens)
 				if task.Quota != beforeQuota {
@@ -478,16 +505,15 @@ func RunBackgroundTask(task *model.Task, adaptor channel.BackgroundTaskAdaptor, 
 			}
 
 			// 按实际生成图片数多退少补（兜底，覆盖所有计费模式）
-			// 条件：token 重算未生效，且实际图片数与请求数不符
-			// 适用范围：fixed-price、tiered_expr（param("n") 线性乘法）等所有计费模型。
-			// 原理：预扣 quota 与 n 成正比，实际 quota = preQuota × actualN / nRequested。
+			// 条件：token 重算未生效，请求 n > 1，非图层拆分，且实际图片数与请求数不符。
+			// n <= 1 或图层拆分时 len(data) 含底图和图层，不能当作生成张数乘到总费用上。
 			if !settled {
 				nRequested := 0
 				if info.BackgroundTaskReq != nil {
 					nRequested = info.BackgroundTaskReq.N
 				}
 				actualImages := len(imgResp.Data)
-				if nRequested > 0 && actualImages > 0 && actualImages != nRequested {
+				if nRequested > 1 && actualImages > 0 && actualImages != nRequested && !backgroundLayerDecomposition(info) {
 					// 多退少补：实际费用 = 预扣总额 × 实际张数 / 请求张数
 					actualQuota := task.Quota * actualImages / nRequested
 					reason := fmt.Sprintf("image count adjust: requested=%d actual=%d", nRequested, actualImages)
