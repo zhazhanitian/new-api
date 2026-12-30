@@ -105,6 +105,7 @@ export function getChannelTypeIcon(type: number): string {
     65: 'Doubao', // Doubao voice
     56: 'Replicate', // Replicate
     58: 'Tencent', // TencentVOD
+    66: 'Tencent', // TokenHub
     59: 'Qwen',   // JoyAgent (Alibaba-backed)
     60: 'OpenAI', // APIMart Suno (use generic icon)
     62: 'OpenAI', // APIMart Image

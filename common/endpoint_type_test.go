@@ -20,3 +20,18 @@ func TestDoubaoVoiceChannelUsesAudioSpeechEndpoint(t *testing.T) {
 		t.Fatalf("got %+v, want POST /v1/audio/speech", info)
 	}
 }
+
+func TestTokenHubChannelUses3DGenerationEndpoint(t *testing.T) {
+	got := GetEndpointTypesByChannelType(constant.ChannelTypeTokenHub, "hy-3d-3.6")
+	if len(got) != 1 || got[0] != constant.EndpointType3DGeneration {
+		t.Fatalf("got %v, want [%s]", got, constant.EndpointType3DGeneration)
+	}
+
+	info, ok := GetDefaultEndpointInfo(constant.EndpointType3DGeneration)
+	if !ok {
+		t.Fatal("missing default 3d-generation endpoint")
+	}
+	if info.Path != "/v1/3d/generations" || info.Method != "POST" {
+		t.Fatalf("got %+v, want POST /v1/3d/generations", info)
+	}
+}

@@ -45,6 +45,7 @@ import (
 	tasksora "github.com/QuantumNous/new-api/relay/channel/task/sora"
 	"github.com/QuantumNous/new-api/relay/channel/task/suno"
 	tencentvod "github.com/QuantumNous/new-api/relay/channel/task/tencentvod"
+	tasktokenhub "github.com/QuantumNous/new-api/relay/channel/task/tokenhub"
 	taskvertex "github.com/QuantumNous/new-api/relay/channel/task/vertex"
 	taskVidu "github.com/QuantumNous/new-api/relay/channel/task/vidu"
 	taskzhongji "github.com/QuantumNous/new-api/relay/channel/task/zhongji"
@@ -139,6 +140,8 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &joyagent.Adaptor{}
 	case constant.APITypeDoubaoVoice:
 		return &doubaovoice.Adaptor{}
+	case constant.APITypeTokenHub:
+		return &openai.Adaptor{} // TokenHub 仅承接 3D 任务
 	}
 	return nil
 }
@@ -192,6 +195,8 @@ func GetTaskAdaptor(platform constant.TaskPlatform) channel.TaskAdaptor {
 			return &tencentvod.TaskAdaptor{}
 		case constant.ChannelTypeJoyAgent:
 			return &joyagent.TaskAdaptor{}
+		case constant.ChannelTypeTokenHub:
+			return &tasktokenhub.TaskAdaptor{}
 		}
 	}
 	return nil

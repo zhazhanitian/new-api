@@ -32,6 +32,8 @@ func GetEndpointTypesByChannelType(channelType int, modelName string) []constant
 		endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIVideo}
 	case constant.ChannelTypeDoubaoVoice:
 		endpointTypes = []constant.EndpointType{constant.EndpointTypeAudioSpeech}
+	case constant.ChannelTypeTokenHub:
+		endpointTypes = []constant.EndpointType{constant.EndpointType3DGeneration}
 	default:
 		if IsOpenAIResponseOnlyModel(modelName) {
 			endpointTypes = []constant.EndpointType{constant.EndpointTypeOpenAIResponse}

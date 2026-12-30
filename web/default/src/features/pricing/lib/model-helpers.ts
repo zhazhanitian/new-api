@@ -19,6 +19,19 @@ For commercial licensing, please contact support@quantumnous.com
 import { EXCLUDED_GROUPS, QUOTA_TYPE_VALUES } from '../constants'
 import type { PricingModel } from '../types'
 
+export function isCredit3DModel(modelName?: string) {
+  if (!modelName) {
+    return false
+  }
+  return (
+    modelName.startsWith('hunyuan-3d-') ||
+    modelName.startsWith('hy-3d-') ||
+    modelName.startsWith('miora-3d-') ||
+    modelName.startsWith('tripo-3d-') ||
+    modelName.startsWith('hi3d-')
+  )
+}
+
 // ----------------------------------------------------------------------------
 // Model Helper Utilities
 // ----------------------------------------------------------------------------

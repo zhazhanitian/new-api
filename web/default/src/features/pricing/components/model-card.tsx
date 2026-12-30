@@ -29,7 +29,7 @@ import {
   getDynamicPricingSummary,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
-import { isTokenBasedModel } from '../lib/model-helpers'
+import { isCredit3DModel, isTokenBasedModel } from '../lib/model-helpers'
 import {
   formatCharacterPrice,
   formatPrice,
@@ -242,7 +242,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                       usdExchangeRate
                     )}
                   </span>{' '}
-                  / {props.model.model_name.startsWith('hunyuan-3d-') ? t('credit') : t('request')}
+                  / {isCredit3DModel(props.model.model_name) ? t('credit') : t('request')}
                 </span>
               )}
             </div>

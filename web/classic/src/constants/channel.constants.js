@@ -229,6 +229,11 @@ export const CHANNEL_OPTIONS = [
     color: 'blue',
     label: '豆包语音',
   },
+  {
+    value: 66,
+    color: 'blue',
+    label: 'TokenHub',
+  },
 ];
 
 // Channel types that support upstream model list fetching in UI.

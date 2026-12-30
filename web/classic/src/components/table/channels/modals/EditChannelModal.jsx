@@ -918,6 +918,13 @@ const EditChannelModal = (props) => {
             base_url: 'https://voice.cn-beijing.volces.com',
           }));
           break;
+        case 66:
+          localModels = getChannelModels(value);
+          setInputs((prevInputs) => ({
+            ...prevInputs,
+            base_url: 'https://tokenhub.tencentmaas.com',
+          }));
+          break;
         default:
           localModels = getChannelModels(value);
           break;
@@ -2899,6 +2906,17 @@ const EditChannelModal = (props) => {
                         className='mb-4 rounded-xl'
                         description={t(
                           'API Key 格式：SubAppId|SecretId|SecretKey。SubAppId 为腾讯云 VOD 子应用 ID，无子应用请填 0。',
+                        )}
+                      />
+                    )}
+
+                    {inputs.type === 66 && (
+                      <Banner
+                        type='info'
+                        closeIcon={null}
+                        className='mb-4 rounded-xl'
+                        description={t(
+                          'API Key 填写 TokenHub 控制台创建的 API Key。默认地址为 https://tokenhub.tencentmaas.com。',
                         )}
                       />
                     )}

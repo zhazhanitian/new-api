@@ -357,6 +357,21 @@ var defaultModelPrice = map[string]float64{
 	"veo-3.0-fast-generate-001":      0.15,
 	"veo-3.1-generate-preview":       0.4,
 	"veo-3.1-fast-generate-preview":  0.15,
+	// TokenHub 3D：积分模型按单积分美元价。Rodin 走表达式分档，不进 ModelPrice。
+	"hy-3d-3.6":                     0.01644,  // 0.12 元/积分
+	"hy-3d-3.6-flash":               0.01644,  // 0.12 元/积分
+	"hy-3d-express":                 0.01644,  // 0.12 元/积分
+	"hy-3d-polygen-image":           0.01644,  // 0.12 元/积分
+	"hy-3d-polygen-image-3.0":       0.01644,  // 0.12 元/积分
+	"hy-3d-polygen-flash-image-3.0": 0.01644,  // 0.12 元/积分
+	"miora-3d-t1":                   0.01644,  // 暂按 0.12 元/积分
+	"miora-3d-1.2":                  0.01644,  // 暂按 0.12 元/积分
+	"tripo-3d-3.5":                  0.009589, // 0.07 元/积分
+	"tripo-3d-3.1":                  0.009589, // 0.07 元/积分
+	"tripo-3d-p1":                   0.009589, // 0.07 元/积分
+	"tripo-3d-p2":                   0.009589, // 0.07 元/积分
+	"hi3d-3.0":                      0.020904, // 0.1526 元/积分
+	"hi3d-2.1":                      0.020904, // 0.1526 元/积分
 }
 
 var defaultAudioRatio = map[string]float64{
