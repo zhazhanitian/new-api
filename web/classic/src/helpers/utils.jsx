@@ -32,6 +32,19 @@ const HTMLToastContent = ({ htmlContent }) => {
   return <div dangerouslySetInnerHTML={{ __html: htmlContent }} />;
 };
 export default HTMLToastContent;
+export function isCredit3DModel(modelName) {
+  if (typeof modelName !== 'string') {
+    return false;
+  }
+  return (
+    modelName.startsWith('hunyuan-3d-') ||
+    modelName.startsWith('hy-3d-') ||
+    modelName.startsWith('miora-3d-') ||
+    modelName.startsWith('tripo-3d-') ||
+    modelName.startsWith('hi3d-')
+  );
+}
+
 export function isAdmin() {
   let user = localStorage.getItem('user');
   if (!user) return false;
@@ -802,7 +815,7 @@ export const calculateModelPrice = ({
       price: displayVal,
       isPerToken: false,
       isTokensDisplay: false,
-      isCredits: typeof record.model_name === 'string' && record.model_name.startsWith('hunyuan-3d-'),
+      isCredits: isCredit3DModel(record.model_name),
       usedGroup,
       usedGroupRatio,
     };

@@ -29,6 +29,7 @@ var defaultEndpointInfoMap = map[constant.EndpointType]EndpointInfo{
 	constant.EndpointTypeAudioSpeech:           {Path: "/v1/audio/speech", Method: "POST"},
 	constant.EndpointTypeAudioVoices:           {Path: "/v1/audio/voices", Method: "GET"},
 	constant.EndpointTypeAudioVoiceClone:       {Path: "/v1/audio/voices/clone", Method: "POST"},
+	constant.EndpointType3DGeneration:          {Path: "/v1/3d/generations", Method: "POST"},
 }
 
 // GetDefaultEndpointInfo 返回指定端点类型的默认信息以及是否存在

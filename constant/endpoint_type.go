@@ -16,6 +16,7 @@ const (
 	EndpointTypeAudioSpeech           EndpointType = "audio-speech"
 	EndpointTypeAudioVoices           EndpointType = "audio-voices"
 	EndpointTypeAudioVoiceClone       EndpointType = "audio-voice-clone"
+	EndpointType3DGeneration          EndpointType = "3d-generation"
 	//EndpointTypeMidjourney     EndpointType = "midjourney-proxy"
 	//EndpointTypeSuno           EndpointType = "suno-proxy"
 	//EndpointTypeKling          EndpointType = "kling"

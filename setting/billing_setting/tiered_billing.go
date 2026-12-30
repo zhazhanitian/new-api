@@ -27,6 +27,22 @@ var billingSetting = BillingSetting{
 	BillingExpr: make(map[string]string),
 }
 
+// Rodin 按档位和 12K 贴图按次计费。表达式值 = 人民币单价 ÷ 7.3 × 1,000,000。
+const rodinGen3D25BillingExpr = `let t = param("metadata.tier");
+let q = param("metadata.quality_level");
+let tex = param("metadata.texture_mode");
+let high = (t == "Gen-2.5-High" || t == "Gen-2.5-Extreme-High" || ((t == nil || t == "") && (q == "high" || q == "extreme-high" || q == "High" || q == "Extreme-High")));
+let k12 = (tex == "extreme-high" || tex == "Extreme-High");
+k12 ? (high ? tier("High 12K Texture", 2235616) : tier("Low 12K Texture", 1863014)) : (high ? tier("High / Extreme-High", 745205) : tier("Medium / Low / Extreme-Low", 372603))`
+
+var defaultBillingMode = map[string]string{
+	"rodin-gen-3d-2.5": BillingModeTieredExpr,
+}
+
+var defaultBillingExpr = map[string]string{
+	"rodin-gen-3d-2.5": rodinGen3D25BillingExpr,
+}
+
 func init() {
 	config.GlobalConfig.Register("billing_setting", &billingSetting)
 }
@@ -39,20 +55,26 @@ func GetBillingMode(model string) string {
 	if mode, ok := billingSetting.BillingMode[model]; ok {
 		return mode
 	}
+	if mode, ok := defaultBillingMode[model]; ok {
+		return mode
+	}
 	return BillingModeRatio
 }
 
 func GetBillingExpr(model string) (string, bool) {
-	expr, ok := billingSetting.BillingExpr[model]
+	if expr, ok := billingSetting.BillingExpr[model]; ok {
+		return expr, true
+	}
+	expr, ok := defaultBillingExpr[model]
 	return expr, ok
 }
 
 func GetBillingModeCopy() map[string]string {
-	return lo.Assign(billingSetting.BillingMode)
+	return lo.Assign(defaultBillingMode, billingSetting.BillingMode)
 }
 
 func GetBillingExprCopy() map[string]string {
-	return lo.Assign(billingSetting.BillingExpr)
+	return lo.Assign(defaultBillingExpr, billingSetting.BillingExpr)
 }
 
 func GetPricingSyncData(base map[string]any) map[string]any {

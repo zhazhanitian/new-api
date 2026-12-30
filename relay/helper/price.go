@@ -169,6 +169,18 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 func ModelPriceHelperPerCall(c *gin.Context, info *relaycommon.RelayInfo) (types.PriceData, error) {
 	groupRatioInfo := HandleGroupRatio(c, info)
 
+	if billing_setting.GetBillingMode(info.OriginModelName) == billing_setting.BillingModeTieredExpr {
+		tieredData, err := modelPriceHelperTiered(c, info, 0, &types.TokenCountMeta{}, groupRatioInfo)
+		if err != nil {
+			return types.PriceData{}, err
+		}
+		// modelPriceHelperTiered 只填 QuotaToPreConsume，
+		// 但 PerCall 路径（任务/MJ）统一读 Quota，需对齐。
+		tieredData.Quota = tieredData.QuotaToPreConsume
+		info.PriceData = tieredData
+		return tieredData, nil
+	}
+
 	modelPrice, success := ratio_setting.GetModelPrice(info.OriginModelName, true)
 	usePrice := success
 	var modelRatio float64
